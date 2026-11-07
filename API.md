@@ -66,6 +66,38 @@ badge names, `introMsg`; the `{token}` placeholders in `levels.json` are resolve
 `{name, stats, introMsg, levels[{id, desc, active}], rank, badges[{id, name, desc, img, earned, former}]}`; stats are always computed fresh (no cache).
 `introMsg` and badge `desc` may contain HTML.
 
+### GET `/api/rest/user/bestiary`
+
+Bestiariusz (UD Pro gamification, `src/inc/Bestiary.php`): every repeat offender the caller has reported, as a creature card.
+Requires confirmed terms. Counted over the **whole history** (not the 3-year window of the web top 100), with the same status
+filter as recydywa (no drafts, archived or unsent reports). Returns `{cards[], eggs, counts}`:
+
+  * `cards` — plates reported by 2+ distinct users, sorted by rank: `usersCnt` desc, then `yearsCnt` desc, then `appsCnt` desc.
+    Each card: `{plateId, name, seed, type{id, label}, rarity{id, label}, ancient, usersCnt, yearsCnt, appsCnt, years[],
+    trackerNo, myAppsCnt}`.
+    * `rarity.id` from `usersCnt`: `common` (2), `rare` (3–4), `epic` (5–6), `legendary` (7+). `ancient` (the "Wiekowy"
+      variant) — reported in 4+ different years, independent of rarity.
+    * `yearsCnt`/`years` — distinct years of the violation date (`date`).
+    * `type` — from the dominant report category across everyone's reports of the plate: `sidewalk`, `green`, `crossing`,
+      `disabled`, `intersection`, `stop`, `bike`, `sign`, `heavy`, `mystery` (category 0 / no category). Label in Polish.
+    * `name` (e.g. "Kopertowa Sroka Uparta") and `seed` (31-bit int for client-side artwork) are stable per plate and derived
+      from a server-keyed HMAC — they never reveal the plate. `plateId` is included because the caller reported it.
+    * `trackerNo` — the caller's position among the plate's distinct reporters by their first report (`added`); 1 = first.
+      Other reporters are only ever counted, never identified.
+  * `eggs` — number of the caller's plates reported only by the caller (not yet repeat offenders; no cards).
+  * `counts` — `{common, rare, epic, legendary, ancient, firstTracker}`, numbers of cards.
+
+Plates are grouped by the cleaned plate id (uppercase, no whitespace, 8 chars); reports stored with a spaced plate count
+toward the same card. Counts equal those of GET `/api/rest/recydywa/{plateId}`. A report sent by `finish {send:true}`
+(`sendMode: sent`) already counts when the response arrives; with `manual`/`failed` it stays `confirmed` and counts only once
+it is actually sent.
+
+### GET `/api/rest/user/bestiary/{plateId}`
+
+One card, for the reveal after a report is sent: `{egg, card}` — `card` as above, or `null` with `egg: true` when the caller is
+still the only reporter. 404 when the caller has no counted report of this plate (the Bestiary is not a lookup of other
+people's plates; use `/api/rest/recydywa/{plateId}` for counts).
+
 ### GET `/api/rest/user/passkeys`
 
 Returns `{passkeys: [{id, label, createdAt, lastUsedAt}]}`.
@@ -321,8 +353,10 @@ Requires authorization, registration and confirmed terms.
 
 ### GET `/api/rest/recydywa/{plateId}`
 
-Counts and history for a plate: `{plateId, appsCnt, usersCnt, sharedHistory, reports[]}` (same as the MCP `check_plate` tool). Below
-`sharedHistory` (2+ reports from 2+ users) `reports` holds only the caller's own reports. No images.
+Counts and history for a plate: `{plateId, appsCnt, usersCnt, yearsCnt, rarity{id, label}, ancient, sharedHistory, reports[]}`
+(same as the MCP `check_plate` tool). Below `sharedHistory` (2+ reports from 2+ users) `reports` holds only the caller's own
+reports. No images. `yearsCnt`, `rarity` and `ancient` are the Bestiary rank (see GET `/api/rest/user/bestiary`), whole history;
+`rarity.id` is `none` for a plate nobody has reported yet and `egg` for a single reporter.
 
 ### GET `/api/rest/recydywa/{plateId}/gallery`
 

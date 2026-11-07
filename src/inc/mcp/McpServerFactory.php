@@ -134,6 +134,23 @@ function buildServer(): Server {
                 'type' => 'integer',
                 'description' => 'Number of distinct users who filed a report for this plate.',
             ],
+            'yearsCnt' => [
+                'type' => 'integer',
+                'description' => 'Number of distinct calendar years (by violation date) in which the plate was reported.',
+            ],
+            'rarity' => [
+                'type' => 'object',
+                'description' => 'Repeat-offender rarity tier (UD Pro Bestiary), from usersCnt: none (0), egg (1), '
+                    . 'common (2), rare (3-4), epic (5-6), legendary (7+).',
+                'properties' => [
+                    'id' => ['type' => 'string', 'enum' => ['none', 'egg', 'common', 'rare', 'epic', 'legendary']],
+                    'label' => ['type' => 'string'],
+                ],
+            ],
+            'ancient' => [
+                'type' => 'boolean',
+                'description' => 'True when the plate was reported in at least 4 different years.',
+            ],
             'sharedHistory' => [
                 'type' => 'boolean',
                 'description' => 'True once the plate has at least 2 reports from at least 2 '

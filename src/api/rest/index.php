@@ -194,6 +194,31 @@ $app->group('/api/rest/user', function (RouteCollectorProxy $group) { // USER
         ->add(new TokenSessionMiddleware())
         ->add(new AuthMiddleware());
 
+    // Bestiariusz (src/inc/Bestiary.php): recydywiści zgłoszeni przez użytkownika jako karty stworzeń, cała historia.
+    $group->get('/bestiary', function (Request $request, Response $response) {
+        $response->getBody()->write(json_encode(\bestiary\forUser($request->getAttribute('user')->getEmail())));
+        return $response;
+    })  ->add(new TermsConfirmedMiddleware())
+        ->add(new RegisteredMiddleware())
+        ->add(new UserMiddleware())
+        ->add(new TokenSessionMiddleware())
+        ->add(new AuthMiddleware());
+
+    // Jedna karta – odsłonięcie po wysłaniu zgłoszenia. 404, gdy użytkownik nie zgłosił tej tablicy.
+    $group->get('/bestiary/{plateId}', function (Request $request, Response $response, $args) {
+        if (\recydywa\cleanPlateId($args['plateId']) === '')
+            throw new HttpBadRequestException($request, 'plateId must not be empty');
+        $result = \bestiary\cardFor($args['plateId'], $request->getAttribute('user')->getEmail());
+        if ($result === null)
+            throw new HttpNotFoundException($request, 'Brak twojego zgłoszenia tej tablicy');
+        $response->getBody()->write(json_encode($result));
+        return $response;
+    })  ->add(new TermsConfirmedMiddleware())
+        ->add(new RegisteredMiddleware())
+        ->add(new UserMiddleware())
+        ->add(new TokenSessionMiddleware())
+        ->add(new AuthMiddleware());
+
     // Passkeys (web /app/account): list + remove + register (native app: challenge travels as `state`,
     // see PasskeyHandler::isRest). Login lives in the anonymous /api/rest/passkey group below.
     $group->post('/passkeys/register-options', PasskeyHandler::class . ':registerOptions')

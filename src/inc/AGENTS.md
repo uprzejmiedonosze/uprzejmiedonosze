@@ -94,6 +94,10 @@ czysta `$_SESSION`). Układ katalogów `tests/` odpowiada obszarom (`API/`, `Dat
   `getCorsOrigin`, `setSentryTag`.
 - `Storage.php` (`\storage\`): `upload`, `download`, `ensure_local`/`release_local`, `exists`, `delete`, `cdnPrefix`.
 - `Crypto.php` (`\crypto\encode/decode`), `FaceBlur.php`, `WipPhotos.php`, `LetterMatcher.php`/`LetterProposal.php`.
+- `Bestiary.php` (`\bestiary\`, grywalizacja recydywy dla UD Pro; SQL w `\recydywa\userPlates/bestiaryStats`): ranga =
+  niezależni zgłaszający → lata (`$.date`) → zgłoszenia, **cała historia** (nie 3 lata jak top100), ten sam filtr statusów
+  co `\app\byPlate`. Progi w stałych `RARITIES`/`ANCIENT_MIN_YEARS` (dobrane do danych prod 2026-11). Imię i `seed`
+  stworzenia = HMAC tablicy z `CRYPTO_KEY` – rotacja klucza zmienia wszystkie imiona, staging i prod mają różne.
 - `AbstractHandler`: `redirect`, `renderHtml`, `renderJson`, `renderPdf`, `renderJpeg`, `renderCsv`, `renderXls`, `renderDoc`, `getParam`.
 
 ## Decyzje do znania

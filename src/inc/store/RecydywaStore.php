@@ -1,11 +1,22 @@
 <?PHP namespace recydywa;
 require(__DIR__ . '/../dataclasses/Recydywa.php');
+require_once(__DIR__ . '/../Bestiary.php');
 
 use app\Application;
 use cache\Type;
 use JSONObject;
 
 const TABLE = 'recydywa';
+
+// Statusy, które nie liczą się do recydywy (jak w \app\byPlate()) – wspólne dla zapytań Bestiariusza.
+const NOT_COUNTED_STATUSES = ['archived', 'ready', 'draft', 'confirmed', 'sending', 'sending-failed', 'sending-problem'];
+const BESTIARY_CHUNK = 400; // limit zmiennych w IN (...) na jedno zapytanie
+
+/** Warunek SQL + parametry: status liczony do recydywy (jak \app\byPlate), dla zapytań Bestiariusza. */
+function bestiaryStatusFilter(): array {
+    $q = implode(',', array_fill(0, count(NOT_COUNTED_STATUSES), '?'));
+    return ["json_extract(value, '$.status') not in ($q)", NOT_COUNTED_STATUSES];
+}
 
 /**
  * Returns the number of applications per specified $plate.
@@ -235,16 +246,102 @@ function checkPlate(string $plateId, string $currentUserEmail, ?callable $extend
         ? $apps
         : array_filter($apps, fn ($app) => $app->email === $currentUserEmail);
 
+    // Bestiariusz (\bestiary): słoje = lata z daty wykroczenia, z całej historii; rzadkość wg usersCnt.
+    $yearsCnt = \bestiary\yearsCnt(array_map(fn ($app) => $app->date ?? '', $apps));
+    $rarity = \bestiary\rarity($recydywa->usersCnt);
+
     return [
         'plateId' => $cleanPlateId,
         'appsCnt' => $recydywa->appsCnt,
         'usersCnt' => $recydywa->usersCnt,
+        'yearsCnt' => $yearsCnt,
+        'rarity' => ['id' => $rarity, 'label' => \bestiary\rarityLabel($rarity)],
+        'ancient' => \bestiary\isAncient($yearsCnt),
         'sharedHistory' => $sharedHistory,
         'reports' => array_values(array_map(
             fn ($app) => plateHistoryEntry($app, $app->email === $currentUserEmail) + ($extendEntry ? $extendEntry($app) : []),
             $visible
         )),
     ];
+}
+
+/**
+ * Tablice (tak jak zapisane, upper), dla których użytkownik ma zgłoszenie liczone do recydywy – wejście
+ * Bestiariusza. Wysyłka z appki (`finish {send:true}`) kończy na `confirmed-waiting`, więc świeże zgłoszenie już tu jest. Przez indeks application_email, bez normalizacji w SQL.
+ */
+function userPlates(string $email): array {
+    [$statusSql, $statusParams] = bestiaryStatusFilter();
+    $stmt = \store\prepare(<<<SQL
+        select distinct plateId from applications
+        where email = ?
+            and plateId is not null and trim(plateId) <> '' and plateId <> 'BRAK'
+            and $statusSql
+    SQL);
+    $stmt->execute([$email, ...$statusParams]);
+    return $stmt->fetchAll(\PDO::FETCH_COLUMN);
+}
+
+/**
+ * Zagregowane dane Bestiariusza dla tablic $plateIds (np. z userPlates()), z całej historii. Grupuje po
+ * cleanPlateId(); pyta o `plateId IN (...)` z postacią czystą i zapisaną (jak \app\byPlate – trzyma indeks
+ * application_plateId), w porcjach. Zwraca per tablica: usersCnt, appsCnt, yearsCnt, years, type (dominujący),
+ * trackerNo (który z kolei zgłaszający był $email, wg pierwszego `added`) i myAppsCnt. Bez e-maili innych osób.
+ */
+function bestiaryStats(array $plateIds, string $email): array {
+    $variants = [];
+    foreach ($plateIds as $raw) {
+        $clean = cleanPlateId($raw);
+        if ($clean === '') continue;
+        $variants[$clean] = true;
+        $variants[trim(strtoupper($raw))] = true;
+    }
+    $variants = array_keys($variants);
+    if (!$variants) return [];
+
+    [$statusSql, $statusParams] = bestiaryStatusFilter();
+    $byPlate = [];
+    foreach (array_chunk($variants, BESTIARY_CHUNK) as $chunk) {
+        $in = implode(',', array_fill(0, count($chunk), '?'));
+        $stmt = \store\prepare(<<<SQL
+            select plateId, email,
+                json_extract(value, '$.date') as date,
+                coalesce(json_extract(value, '$.added'), json_extract(value, '$.date')) as added,
+                json_extract(value, '$.category') as category
+            from applications
+            where plateId in ($in)
+                and $statusSql
+        SQL);
+        $stmt->execute([...$chunk, ...$statusParams]);
+        while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
+            $byPlate[cleanPlateId($row['plateId'])][] = $row;
+        }
+    }
+
+    $result = [];
+    foreach ($byPlate as $plateId => $rows) {
+        $firstByUser = [];
+        foreach ($rows as $row) {
+            $first = $firstByUser[$row['email']] ?? null;
+            if ($first === null || strcmp((string) $row['added'], $first) < 0)
+                $firstByUser[$row['email']] = (string) $row['added'];
+        }
+        asort($firstByUser, SORT_STRING);
+        $order = array_keys($firstByUser);
+        $trackerIdx = array_search($email, $order, true);
+        $years = \bestiary\yearsOf(array_column($rows, 'date'));
+
+        $result[] = [
+            'plateId' => (string) $plateId,
+            'usersCnt' => count($firstByUser),
+            'appsCnt' => count($rows),
+            'yearsCnt' => count($years),
+            'years' => $years,
+            'type' => \bestiary\dominantType(array_column($rows, 'category')),
+            'trackerNo' => $trackerIdx === false ? null : $trackerIdx + 1,
+            'myAppsCnt' => count(array_filter($rows, fn ($r) => $r['email'] === $email)),
+        ];
+    }
+    return $result;
 }
 
 /**
