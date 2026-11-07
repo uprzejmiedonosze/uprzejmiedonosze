@@ -158,6 +158,25 @@ class BestiaryTest extends DatabaseTestCase
         self::assertSame(1, \recydywa\checkPlate($plate, $me)['usersCnt']);
     }
 
+    public function testOwnSendingReportCountsForTheReveal(): void
+    {
+        $me = 'me@example.com';
+        $plate = $this->plate();
+        $this->report('a@example.com', $plate, '2024-05-01T10:00:00');
+        $this->report('b@example.com', $plate, '2024-05-02T10:00:00', ['status' => 'sending']);
+        // właśnie wysłane przez MailGun (staging/prod): `sending` do czasu webhooka
+        $this->report($me, $plate, '2026-11-07T10:00:00', ['status' => 'sending']);
+
+        $result = \bestiary\cardFor($plate, $me);
+        self::assertFalse($result['egg']);
+        self::assertSame(2, $result['card']['usersCnt'], 'ja + a; cudze `sending` się nie liczy');
+        self::assertSame(2, $result['card']['trackerNo']);
+
+        $first = $this->plate();
+        $this->report($me, $first, '2026-11-07T10:00:00', ['status' => 'sending']);
+        self::assertSame(['egg' => true, 'card' => null], \bestiary\cardFor($first, $me));
+    }
+
     public function testCheckPlateOfUnreportedPlateIsNotAnEgg(): void
     {
         $check = \recydywa\checkPlate($this->plate(), 'me@example.com');

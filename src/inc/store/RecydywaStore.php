@@ -11,11 +11,18 @@ const TABLE = 'recydywa';
 // Statusy, które nie liczą się do recydywy (jak w \app\byPlate()) – wspólne dla zapytań Bestiariusza.
 const NOT_COUNTED_STATUSES = ['archived', 'ready', 'draft', 'confirmed', 'sending', 'sending-failed', 'sending-problem'];
 const BESTIARY_CHUNK = 400; // limit zmiennych w IN (...) na jedno zapytanie
+// Wyjątek Bestiariusza: własne zgłoszenie wołającego w `sending` już się liczy. MailGun na staging/prod kończy wysyłkę
+// na `sending` (`confirmed-waiting` przychodzi później webhookiem), a karta jest odsłaniana zaraz po `finish {send:true}`.
+// Cudze `sending` – nie (spójnie z checkPlate); `confirmed` (niewysłane, może zostać na zawsze) – nie.
+const OWN_SENDING_STATUS = 'sending';
 
-/** Warunek SQL + parametry: status liczony do recydywy (jak \app\byPlate), dla zapytań Bestiariusza. */
-function bestiaryStatusFilter(): array {
+/** Warunek SQL + parametry: status liczony do Bestiariusza (jak \app\byPlate + własne `sending` wołającego). */
+function bestiaryStatusFilter(string $email): array {
     $q = implode(',', array_fill(0, count(NOT_COUNTED_STATUSES), '?'));
-    return ["json_extract(value, '$.status') not in ($q)", NOT_COUNTED_STATUSES];
+    return [
+        "(json_extract(value, '$.status') not in ($q) or (json_extract(value, '$.status') = ? and email = ?))",
+        [...NOT_COUNTED_STATUSES, OWN_SENDING_STATUS, $email],
+    ];
 }
 
 /**
@@ -270,7 +277,7 @@ function checkPlate(string $plateId, string $currentUserEmail, ?callable $extend
  * Bestiariusza. Wysyłka z appki (`finish {send:true}`) kończy na `confirmed-waiting`, więc świeże zgłoszenie już tu jest. Przez indeks application_email, bez normalizacji w SQL.
  */
 function userPlates(string $email): array {
-    [$statusSql, $statusParams] = bestiaryStatusFilter();
+    [$statusSql, $statusParams] = bestiaryStatusFilter($email);
     $stmt = \store\prepare(<<<SQL
         select distinct plateId from applications
         where email = ?
@@ -298,7 +305,7 @@ function bestiaryStats(array $plateIds, string $email): array {
     $variants = array_keys($variants);
     if (!$variants) return [];
 
-    [$statusSql, $statusParams] = bestiaryStatusFilter();
+    [$statusSql, $statusParams] = bestiaryStatusFilter($email);
     $byPlate = [];
     foreach (array_chunk($variants, BESTIARY_CHUNK) as $chunk) {
         $in = implode(',', array_fill(0, count($chunk), '?'));

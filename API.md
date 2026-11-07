@@ -88,9 +88,10 @@ filter as recydywa (no drafts, archived or unsent reports). Returns `{cards[], e
   * `counts` — `{common, rare, epic, legendary, ancient, firstTracker}`, numbers of cards.
 
 Plates are grouped by the cleaned plate id (uppercase, no whitespace, 8 chars); reports stored with a spaced plate count
-toward the same card. Counts equal those of GET `/api/rest/recydywa/{plateId}`. A report sent by `finish {send:true}`
-(`sendMode: sent`) already counts when the response arrives; with `manual`/`failed` it stays `confirmed` and counts only once
-it is actually sent.
+toward the same card. Counts equal those of GET `/api/rest/recydywa/{plateId}`, except that the caller's own reports in
+`sending` already count: e-mail sending ends the `finish {send:true}` request in `sending` (`confirmed-waiting` comes later by
+webhook), and the card is revealed right after it. Other users' `sending` reports and `confirmed` (`sendMode` manual/failed)
+reports do not count.
 
 ### GET `/api/rest/user/bestiary/{plateId}`
 
