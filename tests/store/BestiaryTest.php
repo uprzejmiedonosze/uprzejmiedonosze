@@ -62,14 +62,24 @@ class BestiaryTest extends DatabaseTestCase
 
     public function testCreatureNameIsStableAndDoesNotContainPlate(): void
     {
-        $a = \bestiary\creature('WA12345', 'disabled');
-        self::assertSame($a, \bestiary\creature('wa 12345', 'disabled'), 'ta sama tablica po normalizacji');
+        $a = \bestiary\creature('WA12345');
+        self::assertSame($a, \bestiary\creature('wa 12345'), 'ta sama tablica po normalizacji');
         self::assertStringNotContainsString('WA12345', $a['name']);
-        self::assertMatchesRegularExpression('/^Kopertow[ya] \S+ \S+$/u', $a['name']);
+        self::assertMatchesRegularExpression('/^\S+ \S+$/u', $a['name']);
         self::assertGreaterThanOrEqual(0, $a['seed']);
         self::assertLessThanOrEqual(0x7fffffff, $a['seed']);
-        self::assertSame('Kopertowa', \bestiary\feminine('Kopertowy'));
+        self::assertSame('Uparta', \bestiary\feminine('Uparty'));
         self::assertSame('Wielka', \bestiary\feminine('Wielki'));
+    }
+
+    public function testNameAgreesWithNicknameGender(): void
+    {
+        $nicknames = array_column(\bestiary\NICKNAMES, 1, 0);
+        foreach (['AB1', 'CD22', 'EF333', 'GH4444', 'IJ55555', 'KL66666', 'MN77777', 'OP88888'] as $plate) {
+            [$noun, $epithet] = explode(' ', \bestiary\creature($plate)['name']);
+            self::assertArrayHasKey($noun, $nicknames);
+            self::assertSame($nicknames[$noun] === 'f', str_ends_with($epithet, 'a'), "$noun $epithet");
+        }
     }
 
     public function testForUserBuildsCardsEggsAndTrackerNumbers(): void
@@ -108,6 +118,7 @@ class BestiaryTest extends DatabaseTestCase
         self::assertSame(['2019', '2020', '2021', '2022'], $first['years']);
         self::assertTrue($first['ancient']);
         self::assertSame('disabled', $first['type']['id']);
+        self::assertSame('Kopertowiec', $first['type']['label']);
         self::assertSame(3, $first['trackerNo']);
         self::assertSame(2, $first['myAppsCnt']);
 

@@ -78,9 +78,11 @@ filter as recydywa (no drafts, archived or unsent reports). Returns `{cards[], e
     * `rarity.id` from `usersCnt`: `common` (2), `rare` (3–4), `epic` (5–6), `legendary` (7+). `ancient` (the "Wiekowy"
       variant) — reported in 4+ different years, independent of rarity.
     * `yearsCnt`/`years` — distinct years of the violation date (`date`).
-    * `type` — from the dominant report category across everyone's reports of the plate: `sidewalk`, `green`, `crossing`,
-      `disabled`, `intersection`, `stop`, `bike`, `sign`, `heavy`, `mystery` (category 0 / no category). Label in Polish.
-    * `name` (e.g. "Kopertowa Sroka Uparta") and `seed` (31-bit int for client-side artwork) are stable per plate and derived
+    * `type` — the creature's species, from the dominant report category across everyone's reports of the plate:
+      `sidewalk` (Chodnikowiec), `green` (Trawożerca), `crossing` (Pasiak), `disabled` (Kopertowiec), `intersection`
+      (Narożnik), `stop` (Przystankowiec), `bike` (Ścieżkołaz), `sign` (Znakoślep), `heavy` (Ciężkozaur), `mystery`
+      (Mgławiec; category 0 / no category). `label` is the Polish species name.
+    * `name` (a car nickname plus an epithet, e.g. "Gruchot Zuchwały", "Bryka Uparta"; the species is not part of it) and `seed` (31-bit int for client-side artwork) are stable per plate and derived
       from a server-keyed HMAC — they never reveal the plate. `plateId` is included because the caller reported it.
     * `trackerNo` — the caller's position among the plate's distinct reporters by their first report (`added`); 1 = first.
       Other reporters are only ever counted, never identified.

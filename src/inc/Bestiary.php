@@ -9,7 +9,7 @@
  * liczba zgłoszeń (tylko remisy). Liczone z CAŁEJ historii (nie z 3 lat jak top100), lata po dacie wykroczenia
  * (`$.date`). Progi dobrane do danych prod z 2026-11: maks. 9 zgłaszających, maks. 5 lat; Legendarnych ~0,1%.
  *
- * Tożsamość stworzenia (imię, `seed` do grafiki) pochodzi z HMAC tablicy z kluczem serwera – tablice są
+ * Gatunek – z dominującej kategorii (TYPES); imię (NICKNAMES + EPITHETS) i `seed` do grafiki pochodzą z HMAC tablicy z kluczem serwera – tablice są
  * enumerowalne, więc zwykły hash dałoby się odwrócić. Tablica nigdy nie trafia do imienia.
  */
 
@@ -24,31 +24,37 @@ const EGG = 'egg'; // jedna osoba – jeszcze nie recydywista, w Bestiariuszu ty
 const ANCIENT_MIN_YEARS = 4; // wariant „Wiekowy” (odpowiednik shiny) – niezależny od rzadkości
 
 /**
- * Typ stworzenia z dominującej kategorii wykroczeń (wszystkie zgłoszenia tablicy, więc każdy tropiciel widzi to
- * samo). Duplikaty kategorii (4 → 26, 6 → 25) mają ten sam typ; 0 i kategorie bez tytułu → 'mystery'.
+ * Gatunek stworzenia z dominującej kategorii wykroczeń (wszystkie zgłoszenia tablicy, więc każdy tropiciel widzi to
+ * samo). Duplikaty kategorii (4 → 26, 6 → 25) mają ten sam gatunek; 0 i kategorie bez tytułu → 'mystery'.
+ * Etykieta to rzeczownik (nazwa gatunku), pokazywana obok imienia; grafiki gatunków są w appce (src/assets/bestiary).
  */
 const TYPES = [
-    'sidewalk'     => ['Chodnikowy',    [26, 4, 8, 18]],
-    'green'        => ['Trawnikowy',    [25, 6]],
-    'crossing'     => ['Przejściowy',   [5, 19]],
-    'disabled'     => ['Kopertowy',     [13]],
-    'intersection' => ['Skrzyżowaniowy', [3, 22]],
-    'stop'         => ['Przystankowy',  [2, 23]],
-    'bike'         => ['Rowerowy',      [21]],
-    'sign'         => ['Zakazowy',      [14, 24, 16, 12, 17]],
-    'heavy'        => ['Ciężki',        [11]],
-    'mystery'      => ['Tajemniczy',    []],
+    'sidewalk'     => ['Chodnikowiec',  [26, 4, 8, 18]],
+    'green'        => ['Trawożerca',    [25, 6]],
+    'crossing'     => ['Pasiak',        [5, 19]],
+    'disabled'     => ['Kopertowiec',   [13]],
+    'intersection' => ['Narożnik',      [3, 22]],
+    'stop'         => ['Przystankowiec', [2, 23]],
+    'bike'         => ['Ścieżkołaz',    [21]],
+    'sign'         => ['Znakoślep',     [14, 24, 16, 12, 17]],
+    'heavy'        => ['Ciężkozaur',    [11]],
+    'mystery'      => ['Mgławiec',      []],
 ];
 
-// [mianownik, rodzaj] – tylko męskie i żeńskie, żeby przymiotniki odmieniały się regularnie (-y/-i → -a)
-const ANIMALS = [
-    ['Żubr', 'm'], ['Dzik', 'm'], ['Łoś', 'm'], ['Borsuk', 'm'], ['Jeż', 'm'], ['Kret', 'm'], ['Bóbr', 'm'],
-    ['Wilk', 'm'], ['Lis', 'm'], ['Ryś', 'm'], ['Tchórz', 'm'], ['Puchacz', 'm'], ['Bażant', 'm'], ['Gołąb', 'm'],
-    ['Szpak', 'm'], ['Kruk', 'm'], ['Dzięcioł', 'm'], ['Żuk', 'm'], ['Ślimak', 'm'], ['Karp', 'm'], ['Sum', 'm'],
-    ['Szczupak', 'm'], ['Węgorz', 'm'], ['Nosorożec', 'm'], ['Hipopotam', 'm'], ['Mamut', 'm'], ['Bawół', 'm'],
-    ['Sroka', 'f'], ['Kuna', 'f'], ['Wydra', 'f'], ['Łasica', 'f'], ['Sowa', 'f'], ['Wrona', 'f'], ['Kawka', 'f'],
-    ['Czapla', 'f'], ['Mewa', 'f'], ['Ropucha', 'f'], ['Żaba', 'f'], ['Jaszczurka', 'f'], ['Mrówka', 'f'],
-    ['Osa', 'f'], ['Stonoga', 'f'], ['Foka', 'f'], ['Krowa', 'f'], ['Koza', 'f'], ['Świnka', 'f'],
+/**
+ * Imię = przezwisko auta + przydomek, np. „Gruchot Zuchwały”, „Bryka Uparta”. [mianownik, rodzaj] – tylko męskie i
+ * żeńskie, żeby przydomki odmieniały się regularnie (-y/-i → -a).
+ * UWAGA: po wydaniu na prod NIE zmieniać list NICKNAMES/EPITHETS (także kolejności ani długości) – indeks to HMAC
+ * modulo długość listy, więc każda zmiana przetasowuje imiona prawie wszystkich stworzeń.
+ */
+const NICKNAMES = [
+    ['Gruchot', 'm'], ['Blaszak', 'm'], ['Rzęch', 'm'], ['Kanciak', 'm'], ['Grat', 'm'], ['Kloc', 'm'], ['Złom', 'm'],
+    ['Pancernik', 'm'], ['Krążownik', 'm'], ['Czołg', 'm'], ['Bolid', 'm'], ['Kombiak', 'm'], ['Dostawczak', 'm'],
+    ['Sedan', 'm'], ['Kabriolet', 'm'], ['Terenowiec', 'm'], ['Busik', 'm'], ['Klekot', 'm'], ['Maluch', 'm'],
+    ['Parkuś', 'm'], ['Zawalidroga', 'm'], ['Blokers', 'm'],
+    ['Fura', 'f'], ['Bryka', 'f'], ['Puszka', 'f'], ['Landara', 'f'], ['Kareta', 'f'], ['Kobyła', 'f'], ['Taczka', 'f'],
+    ['Rakieta', 'f'], ['Blacha', 'f'], ['Beczka', 'f'], ['Kolubryna', 'f'], ['Machina', 'f'], ['Gablota', 'f'],
+    ['Limuzyna', 'f'], ['Furgonetka', 'f'], ['Krypa', 'f'], ['Ciężarówka', 'f'], ['Wanna', 'f'],
 ];
 const EPITHETS = [
     'Uparty', 'Zuchwały', 'Nocny', 'Poranny', 'Leniwy', 'Wielki', 'Mały', 'Szary', 'Czarny', 'Srebrny', 'Złoty',
@@ -120,17 +126,12 @@ function hmac(string $plateId): string {
     return hash_hmac('sha256', 'bestiary|' . \recydywa\cleanPlateId($plateId), CRYPTO_KEY);
 }
 
-/** Stała tożsamość stworzenia: imię + `seed` (31 bit) dla grafiki po stronie klienta. */
-function creature(string $plateId, string $type): array {
+/** Stała tożsamość stworzenia: imię (przezwisko + przydomek, bez gatunku) + `seed` (31 bit) dla grafiki po stronie klienta. */
+function creature(string $plateId): array {
     $h = hmac($plateId);
-    $animal = ANIMALS[hexdec(substr($h, 0, 6)) % count(ANIMALS)];
+    [$noun, $gender] = NICKNAMES[hexdec(substr($h, 0, 6)) % count(NICKNAMES)];
     $epithet = EPITHETS[hexdec(substr($h, 6, 6)) % count(EPITHETS)];
-    [$noun, $gender] = $animal;
-    $typeLabel = TYPES[$type][0];
-    $name = $gender === 'f'
-        ? feminine($typeLabel) . " $noun " . feminine($epithet)
-        : "$typeLabel $noun $epithet";
-    return ['name' => $name, 'seed' => hexdec(substr($h, 12, 7)) & 0x7fffffff];
+    return ['name' => "$noun " . ($gender === 'f' ? feminine($epithet) : $epithet), 'seed' => hexdec(substr($h, 12, 7)) & 0x7fffffff];
 }
 
 /**
@@ -139,7 +140,7 @@ function creature(string $plateId, string $type): array {
  */
 function card(array $stats): array {
     $rarity = rarity($stats['usersCnt']);
-    $creature = creature($stats['plateId'], $stats['type']);
+    $creature = creature($stats['plateId']);
     return [
         'plateId' => $stats['plateId'],
         'name' => $creature['name'],
