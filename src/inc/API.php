@@ -928,7 +928,7 @@ function confirmationData(Application $application): array {
 
 /**
  * 426 dla appki mobilnej, którą trzeba zaktualizować (ekran „Zaktualizuj” + storeUrl z app.json):
- * za stary kontrakt (X-UD-Schema < VISION_SCHEMA) albo stara appka bez klucza danych przy koncie z kluczem (W1).
+ * za stary kontrakt (X-UD-Schema < API_SCHEMA) albo stara appka bez klucza danych przy koncie z kluczem (W1).
  */
 function clientUpgradeResponse(\Psr\Http\Message\ServerRequestInterface $request, int $serverSchema): \Psr\Http\Message\ResponseInterface {
     $cfg = [];
