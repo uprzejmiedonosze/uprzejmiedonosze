@@ -16,9 +16,11 @@ final class QuotaExceededException extends \RuntimeException {
     /** @param array<string,mixed> $status wynik status() */
     public function __construct(public readonly array $status) {
         $resets = $status['resetsAt'] ? ', następne miejsce zwolni się ' . date('Y-m-d', $status['resetsAt']) : '';
+        // aplikacja iOS nie może odsyłać do płatności poza App Store (wytyczne Apple 3.1.1)
+        $ios = \mobilePlatform($_SERVER['HTTP_X_UD_CLIENT'] ?? '') === 'ios';
         parent::__construct(
             "Wykorzystano limit {$status['limit']} przetworzonych zdjęć w ostatnich {$status['windowDays']} dniach$resets. "
-            . 'Limit rośnie z patronatem: https://patronite.pl/uprzejmiedonosze',
+            . ($ios ? 'Limit możesz podnieść w zakładce Start → Przetworzone zdjęcia.' : 'Limit rośnie z patronatem: https://patronite.pl/uprzejmiedonosze'),
             402
         );
     }
@@ -28,6 +30,8 @@ final class QuotaExceededException extends \RuntimeException {
 function tierFor(User $user): array {
     $patron = \patronite\get()[$user->getEmail()] ?? null;
     $amount = ($patron && ($patron['active'] ?? false)) ? (float)($patron['amount'] ?? 0) : 0.0;
+    // subskrypcja z aplikacji iOS daje te same progi; liczy się wyższy z dwóch (nie sumują się)
+    $amount = max($amount, (float)\subscription\amount($user->getEmail()));
     $tiers = PHOTO_QUOTA_TIERS;
     krsort($tiers); // od najwyższego progu
     foreach ($tiers as $min => $limit) {

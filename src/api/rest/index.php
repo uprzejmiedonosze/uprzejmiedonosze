@@ -615,6 +615,27 @@ $app->group('/api/rest/app', function (RouteCollectorProxy $group) { // APPLICAT
     ->add(new AuthMiddleware());
 
 // Etap `wip`: zdjęcia wysyłane PRZED powstaniem szkicu zgłoszenia i analizowane po photoId (vision/candidate) – patrz inc/WipPhotos.php.
+$app->group('/api/rest/subscription', function (RouteCollectorProxy $group) { // SUBSCRIPTION (App Store przez RevenueCat)
+    $group->get('', function (Request $request, Response $response) {
+        $user = $request->getAttribute('user');
+        $response->getBody()->write(json_encode(\subscription\status($user->getEmail())));
+        return $response;
+    });
+    // po zakupie / „Przywróć zakupy”: limit ma się zmienić od razu, bez czekania na webhook
+    $group->post('/sync', function (Request $request, Response $response) {
+        $user = $request->getAttribute('user');
+        if (!\cache\throttle\attempt(\cache\Type::Subscription, 'sync-' . $user->getEmail(), SUBSCRIPTION_SYNC_RATE_MAX, 3600))
+            throw new HttpTooManyRequestsException($request, 'Zbyt wiele prób. Spróbuj później.');
+        \subscription\sync($user->getEmail());
+        $response->getBody()->write(json_encode(\subscription\status($user->getEmail())));
+        return $response;
+    });
+})  ->add(new TermsConfirmedMiddleware())
+    ->add(new RegisteredMiddleware())
+    ->add(new UserMiddleware())
+    ->add(new TokenSessionMiddleware())
+    ->add(new AuthMiddleware());
+
 $app->group('/api/rest/photos', function (RouteCollectorProxy $group) { // PHOTOS (wip)
     $group->post('/', function (Request $request, Response $response) {
         $user = $request->getAttribute('user');

@@ -95,6 +95,10 @@ $app->post('/webhooks/mailgun', WebhooksHandler::class . ':mailgun')
     ->add(new JsonMiddleware())
     ->add(new JsonBodyParser());
 
+$app->post('/webhooks/revenuecat', WebhooksHandler::class . ':revenuecat')
+    ->add(new JsonMiddleware())
+    ->add(new JsonBodyParser());
+
 $app->post('/api/verify-token', SessionApiHandler::class . ':verifyToken')
     ->add(new AuthMiddleware())
     ->add(new JsonMiddleware())

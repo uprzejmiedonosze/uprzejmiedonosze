@@ -11,9 +11,9 @@ require_once(__DIR__ . '/../integrations/Vision.php'); // \vision\normalizePngTo
 
 const MIME_PDF = 'application/pdf';
 
-/** Funkcja tylko dla aktywnych patronów (ten sam warunek co progi \quota\tierFor). */
+/** Funkcja tylko dla aktywnych patronów i subskrybentów (User::isPatron()). */
 function isAllowed(\user\User $user): bool {
-    return \patronite\is($user->getEmail());
+    return $user->isPatron();
 }
 
 function clean(string $name): string {

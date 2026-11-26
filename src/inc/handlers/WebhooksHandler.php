@@ -14,6 +14,26 @@ class WebhooksHandler extends AbstractHandler {
         WebhooksHandler::$httpFoundationFactory = new HttpFoundationFactory();
     }
     /**
+     * Zdarzenie z RevenueCat: nie interpretujemy go, tylko odczytujemy na nowo stan wskazanych użytkowników
+     * (idempotentne, więc powtórki nie szkodzą). Błąd odczytu → 500, RevenueCat ponowi.
+     */
+    public function revenuecat(Request $request, Response $response): Response {
+        if (!REVENUECAT_WEBHOOK_AUTH || !hash_equals(REVENUECAT_WEBHOOK_AUTH, $request->getHeaderLine('Authorization')))
+            throw new HttpForbiddenException($request, 'Invalid authorization.');
+
+        $event = ((array)$request->getParsedBody())['event'] ?? [];
+        $ids = [$event['app_user_id'] ?? null, $event['original_app_user_id'] ?? null];
+        foreach (['aliases', 'transferred_from', 'transferred_to'] as $key)
+            $ids = array_merge($ids, (array)($event[$key] ?? []));
+
+        $emails = \subscription\emailsFor(array_values(array_filter($ids, 'is_string')));
+        foreach ($emails as $email)
+            \subscription\sync($email);
+
+        return $this->renderJson($response, ['status' => 'OK', 'synced' => count($emails)]);
+    }
+
+    /**
      * @SuppressWarnings(PHPMD.UnusedFormalParameter)
      */
     public function mailgun(Request $request, Response $response): Response {

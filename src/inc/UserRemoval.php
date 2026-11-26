@@ -73,6 +73,7 @@ function removeUser($email, $dryRun=true){
         // counters to whoever signs in with the same address next.
         \cache\delete(\cache\Type::UserStats, $email);
         \chat\removeAllForEmail($email); // rozmowa z asystentem AI i powiadomienia
+        \subscription\remove($email);
     }
 
     __log("Anonimizuję autora zmian w wiki");

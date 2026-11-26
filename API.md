@@ -201,7 +201,9 @@ Każdy użytkownik ma limit **unikalnych** zdjęć przetworzonych przez płatnyc
 `PHOTO_QUOTA_DAYS` (30 dni). Liczy się zdjęcie (sha1 bajtów), nie zgłoszenie: ponowne wysłanie tego samego pliku oraz
 zdjęcie, którego wynik leży w cache ALPR, nie zużywają limitu. Wspólna pula dla appki Pro (REST) i MCP (`create_report_draft`,
 tylko `carImage`); web bez zmian. Progi (aktywny patron Patronite wg kwoty): brak patronatu 50, ≥ 10 zł 100, ≥ 25 zł 300,
-≥ 50 zł bez limitu (`config.php`: `PHOTO_QUOTA_FREE`, `PHOTO_QUOTA_TIERS`).
+≥ 50 zł bez limitu (`config.php`: `PHOTO_QUOTA_FREE`, `PHOTO_QUOTA_TIERS`). Te same progi daje subskrypcja z aplikacji
+iOS (`IAP_PRODUCTS`, patrz niżej); liczy się wyższy z dwóch, a `tier` ma nadal postać `patron-<próg>`. Klientowi iOS
+komunikat 402 nie podaje adresu Patronite.
 
 Przekroczenie → **402** `{error, status, quota}` z `POST /photos/{id}/alpr`, `POST /app/{id}/image` (gałąź `photoId`)
 i `POST /vision/candidate`; w MCP – błąd narzędzia z tym samym komunikatem, bez tworzenia szkicu.
@@ -212,6 +214,19 @@ zarezerwowane miejsce. Migracja: `src/sql/migration_20261006_photo_quota.sql`.
 ### GET `/api/rest/photos/quota`
 
 Zużycie limitu przetworzonych zdjęć użytkownika (obiekt `quota`, patrz wyżej: `{used, limit|null, remaining|null, windowDays, resetsAt|null, tier, tiers}`).
+
+### Subskrypcje (App Store przez RevenueCat)
+
+`GET /api/rest/subscription` → `{ "appUserId", "productId"|null, "expiresAt"|null }`. `appUserId` to losowy identyfikator,
+pod którym aplikacja loguje się do RevenueCat (bez e-maila); `productId`/`expiresAt` tylko dla aktywnej subskrypcji.
+
+`POST /api/rest/subscription/sync` – odczytuje stan z RevenueCat (po zakupie i „Przywróć zakupy”), odpowiedź jak wyżej;
+429 powyżej 30 wywołań na godzinę, 503 gdy RevenueCat nie odpowiada.
+
+`POST /webhooks/revenuecat` (poza `/api/rest`) – webhook RevenueCat, nagłówek `Authorization` = `REVENUECAT_WEBHOOK_AUTH`.
+
+Subskrybent ma te same korzyści cyfrowe co patron (odznaka `patron`, skaner pism, XLS, załączniki w czacie).
+Migracja: `src/sql/migration_20261126_subscriptions.sql`.
 
 ### DELETE `/api/rest/photos/{photoId}`
 
