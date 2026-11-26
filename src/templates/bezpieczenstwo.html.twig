@@ -76,7 +76,7 @@ zapoznaj się <a href="/polityka-prywatnosci.html#encryption">polityką prywatno
 <ul>
     <li>Nie było żadnego przypadku, w którym organy ścigania zwróciłyby się do mnie o udostępnienie danych użytkowników serwisu Uprzejmie Donoszę.</li>
     <li>Wystąpiła jedna sytuacja, w której dwóch użytkowników zobaczyło nie swoje dane osobowe w zgłoszeniu. Błąd został
-        <a href="https://patronite.pl/post/59535/donioslem-na-samego-siebie" target="_blank" rel="external">natychmiast naprawiony i doniosłem na samego siebie do GIODO</a>.</li>
+        {% if embed and config.isIOS %}natychmiast naprawiony i doniosłem na samego siebie do GIODO.{% else %}<a href="https://patronite.pl/post/59535/donioslem-na-samego-siebie" target="_blank" rel="external">natychmiast naprawiony i doniosłem na samego siebie do GIODO</a>.{% endif %}</li>
 </ul>
 </p>
 

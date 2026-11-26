@@ -24,6 +24,7 @@ namespace cache {
         case Semaphore;
 
         case Patronite;
+        case Subscription;
 
         case Passkey;
 

@@ -46,12 +46,15 @@ Dołącz do grupy dla użytkowników Uprzejmie Donoszę na Facebooku.</p>
 
 <h3>Obserwuj</h3>
 
+{# aplikacja iOS (?embed) nie może linkować do płatności poza App Store #}
+{% if not (embed and config.isIOS) %}
 <p>Comiesięczne podsumowanie zmian w aplikacji oraz mojej starań o ucywilizowanie polskich chodników znajdziesz na Patronite.</p>
 
 <a href="https://patronite.pl/uprzejmiedonosze/posts"
     class="patronite button small" target="_blank" rel="external">
     Newsletter Patronite
 </a>
+{% endif %}
 
 <p>Częstsze aktualizacja znajdziesz na Twitterze, gdzie staram się pisać wyłącznie o parkowaniu.</p>
 <a href="https://x.com/SzymonNieradka"

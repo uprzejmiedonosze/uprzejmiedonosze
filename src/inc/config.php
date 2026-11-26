@@ -177,6 +177,19 @@ if (!defined('PHOTO_QUOTA_DAYS'))    define('PHOTO_QUOTA_DAYS',    (int)(getenv(
 if (!defined('PHOTO_QUOTA_FREE'))    define('PHOTO_QUOTA_FREE',    (int)(getenv('PHOTO_QUOTA_FREE') ?: 50));
 if (!defined('PHOTO_QUOTA_TIERS'))   define('PHOTO_QUOTA_TIERS',   [50 => null, 25 => 300, 10 => 100]);
 
+// Subskrypcje w aplikacji iOS (RevenueCat) – store/Subscription.php. Identyfikatory produktów muszą być takie same
+// w App Store Connect, RevenueCat i w appce (src/lib/subscription.ts); wartość = próg z PHOTO_QUOTA_TIERS.
+if (!defined('IAP_PRODUCTS'))            define('IAP_PRODUCTS', [
+    'net.uprzejmiedonosze.pro.sub10' => 10,
+    'net.uprzejmiedonosze.pro.sub25' => 25,
+    'net.uprzejmiedonosze.pro.sub50' => 50,
+]);
+if (!defined('REVENUECAT_SECRET_KEY'))   define('REVENUECAT_SECRET_KEY',   getenv('REVENUECAT_SECRET_KEY') ?: '');   // klucz „secret” w wersji V1
+if (!defined('REVENUECAT_WEBHOOK_AUTH')) define('REVENUECAT_WEBHOOK_AUTH', getenv('REVENUECAT_WEBHOOK_AUTH') ?: ''); // wartość nagłówka Authorization webhooka
+// Zakupy sandbox (TestFlight, recenzja Apple) są darmowe; domyślnie uznajemy je (recenzent musi zobaczyć efekt zakupu), 0 wyłącza.
+if (!defined('IAP_ALLOW_SANDBOX'))       define('IAP_ALLOW_SANDBOX',       getenv('IAP_ALLOW_SANDBOX') !== '0');
+if (!defined('SUBSCRIPTION_SYNC_RATE_MAX')) define('SUBSCRIPTION_SYNC_RATE_MAX', 30); // POST /api/rest/subscription/sync na godzinę
+
 // Rate-limit analizy wizyjnej per użytkownik (\cache\throttle\attempt, jak PasskeyHandler).
 if (!defined('VISION_RATE_MAX'))     define('VISION_RATE_MAX',     (int)(getenv('VISION_RATE_MAX') ?: 60));
 if (!defined('VISION_RATE_WINDOW'))  define('VISION_RATE_WINDOW',  (int)(getenv('VISION_RATE_WINDOW') ?: 3600));

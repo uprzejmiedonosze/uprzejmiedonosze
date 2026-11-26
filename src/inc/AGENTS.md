@@ -73,7 +73,9 @@ Dostęp do asystenta: każdy zalogowany (`\assistant\isAvailable`, guard w `Chat
 `list_my_reports` zwraca `total`/`byStatus` (prawdziwa liczba, `count` to obcięta lista), przyjmuje wiele fraz po przecinku i pomija spacje w tablicach;
 `photos_package` + `GET /api/chat/photos?ids=` (ChatHandler, bez JsonMiddleware) = ZIP ze zdjęciami własnych zgłoszeń.
 Prompt zawiera linię „Rozmówca: imię, płeć” (`\assistant\interlocutor`, nie wchodzi do `promptId`).
-Załączniki (tylko aktywni patroni; obraz i PDF zużywają po kredycie `\quota`): `assistant/Attachments.php`.
+Załączniki (tylko aktywni patroni i subskrybenci iOS – `User::isPatron()`; obraz i PDF zużywają po kredycie `\quota`): `assistant/Attachments.php`.
+**Subskrypcje iOS** (`store/Subscription.php`, `integrations/RevenueCat.php`, webhook `/webhooks/revenuecat`): `User::isPatron()` = patronat
+Patronite albo aktywna subskrypcja; progi i `\quota\tierFor` biorą wyższy z dwóch. `\patronite\*` to nadal tylko lista Patronite (gratisy fizyczne, statystyki).
 Nowe narzędzie = wpis w `tools\definitions()` + gałąź w `tools\execute()` (tożsamość z `$user`, nigdy z argumentów modelu).
 Test: `ClientFake` przez `assistant\ChatClient::set()`, korpus przez `assistant\corpus\setRoot()`.
 

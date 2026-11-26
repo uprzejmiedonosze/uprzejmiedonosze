@@ -351,12 +351,13 @@ class User extends \JSONObject{
         return $badges;
     }
 
+    /** Korzyści cyfrowe patrona: aktywny patronat Patronite albo subskrypcja z aplikacji iOS. */
     public function isPatron() {
-        return \patronite\is($this->getEmail());
+        return \patronite\is($this->getEmail()) || \subscription\amount($this->getEmail()) > 0;
     }
 
     public function isFormerPatron() {
-        return \patronite\isFormer($this->getEmail());
+        return !$this->isPatron() && \patronite\isFormer($this->getEmail());
     }
 }
 
