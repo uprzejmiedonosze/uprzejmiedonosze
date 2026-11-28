@@ -97,7 +97,8 @@ Staging nie wysyła zgłoszeń do SM/policji (`MailGun::send()` poza prodem pisz
 
 ### GET `/api/rest/user/apps`
 
-Returns user's applications (each with `recipient`).
+Returns user's applications (each with `recipient` and `recydywa: {appsCnt, usersCnt}` – counts for the plate, as on the web
+list; `1/1` when there is no plate or the report is archived. History: `GET /api/rest/recydywa/{plate}`).
 
 GET params:
 

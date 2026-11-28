@@ -283,6 +283,17 @@ class ReportFlowTest extends DatabaseTestCase
         $this->assertSame('confirmed', $second['application']->status);
     }
 
+    public function testApplicationListItemToRestAddsRecydywaCounts(): void
+    {
+        $app = $this->appWithImages($this->savedUser());
+        $app->carInfo = new \JSONObject();
+        $app->carInfo->plateId = 'ZS12345';
+        \recydywa\set('ZS12345', \recydywa\Recydywa::withValues(3, 2));
+
+        $this->assertSame(['appsCnt' => 3, 'usersCnt' => 2], applicationListItemToRest($app)['recydywa']);
+        $this->assertArrayNotHasKey('recydywa', applicationToRest($app));
+    }
+
     public function testApplicationToRestAddsRecipientAndDropsBrowser(): void
     {
         $user = $this->savedUser();

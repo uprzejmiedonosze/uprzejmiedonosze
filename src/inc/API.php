@@ -586,6 +586,17 @@ function applicationToRest(Application $application): array {
 }
 
 /**
+ * Pozycja listy GET /api/rest/user/apps: applicationToRest() plus liczniki recydywy na oznaczenie przy zgłoszeniu
+ * (te same, które web pokazuje na liście – _application-short.html.twig). Bez historii: tę klient pobiera osobno.
+ */
+function applicationListItemToRest(Application $application): array {
+    $data = applicationToRest($application);
+    $recydywa = $application->getRecydywa();
+    $data['recydywa'] = ['appsCnt' => $recydywa->appsCnt, 'usersCnt' => $recydywa->usersCnt];
+    return $data;
+}
+
+/**
  * Pola edytowalne także po wysłaniu zgłoszenia (numer sprawy SM/Policji, prywatne uwagi). Wspólne dla weba
  * (PATCH /api/app/{id}/fields → SessionApiHandler::setFields) i REST (PATCH /api/rest/app/{id}/fields).
  * @param array<string,mixed> $fields

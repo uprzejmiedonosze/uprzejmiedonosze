@@ -247,7 +247,7 @@ $app->group('/api/rest/user', function (RouteCollectorProxy $group) { // USER
         $user = $request->getAttribute('user');
         $apps = \user\apps($user, ...\user\appsQueryFromParams($request->getQueryParams()));
         
-        $response->getBody()->write(json_encode(array_map('applicationToRest', $apps)));
+        $response->getBody()->write(json_encode(array_map('applicationListItemToRest', $apps)));
         return $response;
     })  ->add(new RegisteredMiddleware())
         ->add(new UserMiddleware())
