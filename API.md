@@ -417,8 +417,9 @@ Response (200):
     "candidates": [{                // do 3, malejąco wg score
       "appId": "abc…", "number": "UD/5/12", "plate": "XO8T372", "date": "2026-03-06T08:10:00",
       "address": "Przełajowa 14, Poznań", "status": "confirmed-waiting", "externalId": "",
+      "contextImage": { "thumb": "cdn2/…,contextImage,t.jpg", "url": "cdn2/…,contextImage.jpg" },   // null bez zdjęcia
       "score": 100,                 // 0–100; ≥80 i bez remisu = „match”, 50–79 = „candidates”
-      "signals": { "plate": "exact|confusable|masked|fuzzy1|fuzzy2", "date": "exact|±1d|±3d|swapped|sameMonth",
+      "signals": { "plate": "exact|confusable|masked|fuzzy1|fuzzy2", "date": "exact|±1d|±3d|swapped|otherYear|sameMonth",
                    "time": "exact|near", "address": "street|streetAndNumber|city", "make": "match",
                    "ud": "exact", "externalId": "exact", "uniquePlate": true },
       "proposal": {

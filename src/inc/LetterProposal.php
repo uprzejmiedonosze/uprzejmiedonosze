@@ -41,6 +41,7 @@ const EXTERNAL_ID_MAX = 100;
 /** Kształt kandydata dla LetterMatcher z odszyfrowanego zgłoszenia. */
 function candidateFromApplication(\app\Application $app): array {
     $vehicle = $app->carInfo->vehicle ?? null;
+    $context = $app->contextImage ?? null;
     return [
         'id' => $app->id,
         'number' => $app->number ?? null,
@@ -51,6 +52,8 @@ function candidateFromApplication(\app\Application $app): array {
         'privateComment' => $app->privateComment ?? '',
         'vehicle' => $vehicle ? trim(($vehicle->brand ?? '') . ' ' . ($vehicle->model ?? '')) : null,
         'status' => $app->status ?? null,
+        // miniatura w liście kandydatów – po niej użytkownik poznaje swoje zgłoszenie
+        'contextImage' => isset($context->thumb) ? ['thumb' => $context->thumb, 'url' => $context->url ?? null] : null,
     ];
 }
 
