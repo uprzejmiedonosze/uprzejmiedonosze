@@ -32,11 +32,13 @@
         placeholder="(twój email)"
         value="{{ user.data.email }}" />
 
-    <label for="address">Adres zamieszkania wraz z <b>numerem lokalu i miastem</b></label>
+    <label for="address">Adres do doręczeń (korespondencyjny) wraz z <b>numerem lokalu i miastem</b></label>
     <input type="text" maxlength="70" required id="address" name="address"
         placeholder="(Ulica 10a/7, Miasto)"
         autocomplete="off"  data-type="encrypted"
         value="{{ user.data.address ?? '' }}" />
+    <p><small>Nie musi to być adres zameldowania ani zamieszkania, możesz podać np. skrytkę pocztową.
+        Odbieraj stamtąd pisma: nieodebrane mogą zostać uznane za doręczone.</small></p>
 
     <label for="msisdn">Numer kontaktowy (opcjonalny, ale ułatwi SM kontakt z Tobą)</label>
     <input type="tel" maxlength="12" id="msisdn" name="msisdn"
