@@ -6,7 +6,7 @@
 // Kolejność sygnałów (malejąca waga): numer UD → numer sprawy (RSOW/eRSOW/L.dz./znak) → numer rejestracyjny → data → adres.
 // Policjanci mylą się w numerach rej., datach i adresach, więc każdy z nich porównujemy „rozmyto” (patrz *Similarity()).
 //
-// Kandydat: ['id','number','plate','date'(Y-m-dTH:i:s),'address','externalId','vehicle','status'].
+// Kandydat: ['id','number','plate','date'(Y-m-dTH:i:s),'address','externalId','vehicle','status','contextImage'].
 
 const W_PLATE = 42;
 const W_DATE = 28;
@@ -293,6 +293,7 @@ function matchCase(array $case, array $candidates, ?int $userNo = null): array {
             'address' => $s['cand']['address'] ?? null,
             'status' => $s['cand']['status'] ?? null,
             'externalId' => $s['cand']['externalId'] ?? null,
+            'contextImage' => $s['cand']['contextImage'] ?? null,
             'score' => $s['score'],
             'signals' => $s['signals'],
         ], $listed),
