@@ -141,6 +141,61 @@ function publicCase(array $case): array {
 }
 
 /**
+ * Część jednostek podaje w piśmie tylko numer zgłoszenia UD/{nr użytkownika}/{nr}. Szukamy więc w całym tekście numerów
+ * zgłoszeń tego użytkownika (cudze odpadają, bo nie ma ich wśród kandydatów) i dbamy, żeby żaden nie przepadł: jedyny
+ * numer trafia do jedynej sprawy, numer bez sprawy trafia do tej, która prowadzi do tego samego zgłoszenia, albo dostaje własną. Przy jednej sprawie w piśmie
+ * nowa dziedziczy jej wynik, przy zbiorczym albo bez spraw – wynik jest nieznany (statusu nie ruszamy).
+ * @param list<array> $cases sprawy z ekstrakcji
+ * @param list<string> $udNumbers numery UD z tekstu pisma
+ * @param list<array> $candidates zgłoszenia użytkownika
+ * @return list<array>
+ */
+function assignUdNumbers(array $cases, array $udNumbers, array $candidates, ?int $userNo = null): array {
+    $ownIds = [];
+    foreach ($candidates as $c) {
+        if (!empty($c['number'])) $ownIds[strtoupper($c['number'])] = $c['id'];
+    }
+    $isOwn = fn (?string $n) => $n !== null && isset($ownIds[strtoupper($n)]);
+    $found = array_values(array_filter($udNumbers, $isOwn));
+    if (!$found) return $cases;
+
+    $single = count($cases) === 1 ? $cases[0] : null;
+    if ($single !== null && !$isOwn($single['ids']['udNumber'] ?? null)) {
+        $unidentified = ($single['plate'] ?? null) === null && ($single['date'] ?? null) === null;
+        if (count($found) === 1 || $unidentified) {
+            $cases[0]['ids']['udNumber'] = $found[0];
+            $single = $cases[0];
+        }
+    }
+
+    foreach ($found as $number) {
+        if (array_filter($cases, fn ($c) => strcasecmp($c['ids']['udNumber'] ?? '', $number) === 0)) continue;
+        // sprawa, która i tak prowadzi do tego zgłoszenia (nr rej., data…), dostaje numer zamiast się powielać
+        foreach ($cases as $i => $case) {
+            if ($isOwn($case['ids']['udNumber'] ?? null)) continue;
+            $match = matchCase($case, $candidates, $userNo);
+            if ($match['level'] !== 'none' && $match['candidates'][0]['appId'] === $ownIds[strtoupper($number)]) {
+                $cases[$i]['ids']['udNumber'] = $number;
+                continue 2;
+            }
+        }
+        $cases[] = [
+            'ids' => array_merge($single['ids'] ?? array_fill_keys(ID_KEYS, null), ['udNumber' => $number]),
+            'plate' => null,
+            'vehicleMake' => null,
+            'date' => null,
+            'time' => null,
+            'address' => ['street' => null, 'number' => null, 'city' => null],
+            'outcome' => $single['outcome'] ?? 'unknown',
+            'reason' => $single['reason'] ?? null,
+            'articles' => $single['articles'] ?? [],
+            'confidence' => null,
+        ];
+    }
+    return $cases;
+}
+
+/**
  * Zdjęcie pisma z żądania multipart (pole `image`, jeden plik). JPEG/PNG, PNG → JPEG.
  * @return string bajty JPEG
  * @throws \Exception 400 brak/zbyt duży plik, 415 zły format
@@ -203,9 +258,13 @@ function buildResponse(\user\User $user, array $extracted, ?array $usage = null)
     $byId = [];
     foreach ($candidates as $c) $byId[$c['id']] = $c;
 
+    $userNo = $user->getNumber() !== null ? (int)$user->getNumber() : null;
+    // „udNumbers” nie ma we wpisach cache sprzed tej zmiany
+    $letterCases = assignUdNumbers($extracted['cases'], $extracted['udNumbers'] ?? [], $candidates, $userNo);
+
     $cases = [];
-    foreach ($extracted['cases'] as $i => $case) {
-        $match = matchCase($case, $candidates, $user->getNumber() !== null ? (int)$user->getNumber() : null);
+    foreach ($letterCases as $i => $case) {
+        $match = matchCase($case, $candidates, $userNo);
         foreach ($match['candidates'] as &$cand) {
             $cand['proposal'] = proposeEdit($case, $extracted['letter'], $byId[$cand['appId']]);
         }

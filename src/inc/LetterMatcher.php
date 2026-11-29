@@ -16,6 +16,7 @@ const W_TIME = 5;
 
 const SCORE_UD = 100;
 const SCORE_EXTERNAL_ID = 95;
+const SCORE_STRONG = 90;
 const LEVEL_MATCH = 80;
 const LEVEL_CANDIDATES = 50;
 const MIN_LISTED = 30;
@@ -251,6 +252,16 @@ function scoreCandidate(array $case, array $cand, ?int $userNo): array {
 }
 
 /**
+ * Próg listy zależy od najlepszego wyniku: przy mocnym kandydacie słabe propozycje tylko przeszkadzają.
+ * ≥ 90 → pokazujemy od 80; 80–89 → od 50; niżej → od MIN_LISTED.
+ */
+function listingThreshold(int $best): int {
+    if ($best >= SCORE_STRONG) return LEVEL_MATCH;
+    if ($best >= LEVEL_MATCH) return LEVEL_CANDIDATES;
+    return MIN_LISTED;
+}
+
+/**
  * Dopasowuje jedną sprawę z pisma do kandydatów.
  * @param list<array> $candidates
  * @return array{level: string, candidates: list<array>} level: match|candidates|none; kandydaci malejąco wg score, max MAX_LISTED
@@ -272,7 +283,8 @@ function matchCase(array $case, array $candidates, ?int $userNo = null): array {
     }
 
     usort($scored, fn ($a, $b) => $b['score'] <=> $a['score']);
-    $listed = array_values(array_filter($scored, fn ($s) => $s['score'] >= MIN_LISTED));
+    $threshold = listingThreshold($scored[0]['score'] ?? 0);
+    $listed = array_values(array_filter($scored, fn ($s) => $s['score'] >= $threshold));
     $listed = array_slice($listed, 0, MAX_LISTED);
 
     $level = 'none';

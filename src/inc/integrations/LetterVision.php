@@ -67,6 +67,9 @@ Rules:
   "statistical" = aggregate numbers or a list of incidents given only by date and street, with NO registration plate
   and NO case number on the items (a general statistic, not decisions on individual reports), return "cases": [];
   "generic" = a general statement without any identifiable incident, return "cases": [].
+- "UD/<n>/<n>" is the reporter's own case number. Some units give it as the ONLY identifier (no plate, no date, no
+  address). Such an incident is still a case (never "statistical" or "generic"): return one case for every UD number.
+  Always copy these numbers into the transcript exactly.
 - One case per incident (vehicle + date). In a bulk list return one case for every listed item, copying the ids printed on that line.
 - outcome: fined = punished with a ticket/fine (mandat karny, grzywna, "ukarany"); instructed = pouczenie / art. 41 KW;
   no_offence = "czyn nie zawiera znamion wykroczenia", "czynu nie popełniono", "nie popełnił wykroczenia";
@@ -132,7 +135,7 @@ function extractCaseIds(string $text): array {
     if (preg_match_all('/\bK[PW]\s?[IVX]*\s*[-–—]\s*(\d+)\s*\/\s*(\d+)\s*\/\s*(\d{2,4})\b/u', $text, $m, PREG_SET_ORDER)) {
         foreach ($m as $x) $found['caseMark'][] = preg_replace('/\s+/', '', $x[0]);
     }
-    if (preg_match_all('/\bUD\s*\/\s*(\d+)\s*\/\s*(\d+)\b/u', $text, $m, PREG_SET_ORDER)) {
+    if (preg_match_all('/\bUD\s*\/\s*(\d+)\s*\/\s*(\d+)\b/iu', $text, $m, PREG_SET_ORDER)) {
         foreach ($m as $x) $found['udNumber'][] = "UD/{$x[1]}/{$x[2]}";
     }
     if (preg_match_all('/mandat\w*\s+(?:karny\s+)?(?:kredytowany\s+)?(?:seria\s+)?((?-i:[A-Z]{1,2}))\s*(?:nr\s*)?(\d{6,8})\b/iu', $text, $m, PREG_SET_ORDER)) {
@@ -234,6 +237,8 @@ function normalizeLetter(array $p): array {
             'date' => $letterDate,
         ],
         'cases' => $cases,
+        // wszystkie numery UD z tekstu pisma – po usunięciu transkryptu tylko z nich znamy resztę (assignUdNumbers())
+        'udNumbers' => $textIds['udNumber'],
     ], $warnings];
 }
 
@@ -255,9 +260,9 @@ function nullIfBlank(mixed $v): ?string {
 }
 
 /**
- * Punkt wejścia: zdjęcie pisma (JPEG) → ['transcript','letter','cases'] + usage + warnings.
+ * Punkt wejścia: zdjęcie pisma (JPEG) → ['transcript','letter','cases','udNumbers'] + usage + warnings.
  * @param string $jpeg bajty JPEG
- * @return array{transcript:string, letter:array, cases:list<array>, usage:array, warnings:list<string>}
+ * @return array{transcript:string, letter:array, cases:list<array>, udNumbers:list<string>, usage:array, warnings:list<string>}
  */
 function analyzeLetter(string $jpeg, ?string $model = null): array {
     $model ??= OPENAI_LETTER_MODEL;

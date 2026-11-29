@@ -7,7 +7,9 @@ require_once __DIR__ . '/../../export/inc/LetterProposal.php';
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
+use function letter\assignUdNumbers;
 use function letter\buildNote;
+use function letter\matchCase;
 use function letter\proposeEdit;
 use function letter\proposeExternalId;
 use function letter\proposeStatus;
@@ -143,5 +145,64 @@ class LetterProposalTest extends TestCase
     public function testNoteWithoutLetterDateOrAuthority(): void
     {
         $this->assertSame('[Pismo] pouczenie', buildNote(['kind' => 'single', 'authority' => null, 'date' => null], self::case('instructed'), null));
+    }
+
+    private static function udCase(array $over = []): array {
+        return $over + [
+            'ids' => ['udNumber' => null, 'rsow' => null, 'ersow' => null, 'ldz' => null, 'caseMark' => null, 'mandateNo' => null],
+            'plate' => null, 'vehicleMake' => null, 'date' => null, 'time' => null,
+            'address' => ['street' => null, 'number' => null, 'city' => null], 'outcome' => 'instructed',
+        ];
+    }
+
+    private static function udCandidates(): array {
+        return [
+            ['id' => 'a', 'number' => 'UD/5/1', 'plate' => 'XB0558Q', 'date' => '2026-04-29T08:00:00'],
+            ['id' => 'b', 'number' => 'UD/5/2', 'plate' => 'XO8T372', 'date' => '2026-03-06T08:10:00'],
+        ];
+    }
+
+    public function testOwnUdNumberWinsOverOtherNumbersInTheOnlyCase(): void
+    {
+        $case = self::udCase();
+        $case['ids']['udNumber'] = 'UD/777/9';
+        $r = assignUdNumbers([$case], ['UD/777/9', 'UD/5/2'], self::udCandidates(), 5);
+        $this->assertCount(1, $r);
+        $this->assertSame('UD/5/2', $r[0]['ids']['udNumber']);
+    }
+
+    public function testLetterWithOnlyUdNumberAndNoCasesGetsACase(): void
+    {
+        $r = assignUdNumbers([], ['UD/5/1'], self::udCandidates(), 5);
+        $this->assertCount(1, $r);
+        $this->assertSame('UD/5/1', $r[0]['ids']['udNumber']);
+        $this->assertSame('unknown', $r[0]['outcome']);
+        $this->assertSame('a', matchCase($r[0], self::udCandidates(), 5)['candidates'][0]['appId']);
+    }
+
+    public function testEveryOwnNumberOfASingleCaseLetterIsCoveredWithItsOutcome(): void
+    {
+        $r = assignUdNumbers([self::udCase()], ['UD/5/1', 'UD/5/2'], self::udCandidates(), 5);
+        $this->assertSame(['UD/5/1', 'UD/5/2'], array_map(fn ($c) => $c['ids']['udNumber'], $r));
+        $this->assertSame(['instructed', 'instructed'], array_column($r, 'outcome'));
+    }
+
+    public function testNumberOfAReportAlreadyMatchedIsNotRepeated(): void
+    {
+        $cases = [
+            self::udCase(['plate' => 'XB0558Q', 'date' => '2026-04-29']),
+            self::udCase(['plate' => 'ZZZ999', 'date' => '2026-01-01']),
+        ];
+        $r = assignUdNumbers($cases, ['UD/5/1', 'UD/5/2'], self::udCandidates(), 5);
+        $this->assertCount(3, $r);
+        $this->assertSame('UD/5/1', $r[0]['ids']['udNumber'], 'sprawa z tym samym nr rej. i datą dostaje numer');
+        $this->assertNull($r[1]['ids']['udNumber']);
+        $this->assertSame('UD/5/2', $r[2]['ids']['udNumber']);
+        $this->assertSame('unknown', $r[2]['outcome'], 'przy kilku sprawach nie zgadujemy wyniku');
+    }
+
+    public function testForeignUdNumbersAreIgnored(): void
+    {
+        $this->assertSame([], assignUdNumbers([], ['UD/777/1'], self::udCandidates(), 5));
     }
 }
