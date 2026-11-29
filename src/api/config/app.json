@@ -1,11 +1,11 @@
 {
   "message": "Ta wersja aplikacji jest już nieobsługiwana. Zaktualizuj ją, aby dalej korzystać z Uprzejmie Donoszę.",
   "android": {
-    "latestVersion": "1.2.1",
+    "latestVersion": "1.5.1",
     "storeUrl": "https://play.google.com/store/apps/details?id=net.uprzejmiedonosze.pro"
   },
   "ios": {
-    "latestVersion": "1.0.0",
-    "storeUrl": "https://apps.apple.com/app/uprzejmie-donosze/id0000000000"
+    "latestVersion": "1.5.1",
+    "storeUrl": "https://testflight.apple.com/join/7YuQTtsg"
   }
 }
