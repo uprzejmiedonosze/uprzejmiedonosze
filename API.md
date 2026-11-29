@@ -414,7 +414,7 @@ Response (200):
       "reason": "…", "articles": ["art. 97 kw"], "confidence": 0.9
     },
     "match": { "level": "match|candidates|none", "appId": "abc…" },   // appId tylko dla level=match
-    "candidates": [{                // do 3, malejąco wg score
+    "candidates": [{                // do 3, malejąco wg score; najlepszy ≥90 → tylko ≥80, najlepszy 80–89 → tylko ≥50, inaczej ≥30
       "appId": "abc…", "number": "UD/5/12", "plate": "XO8T372", "date": "2026-03-06T08:10:00",
       "address": "Przełajowa 14, Poznań", "status": "confirmed-waiting", "externalId": "",
       "contextImage": { "thumb": "cdn2/…,contextImage,t.jpg", "url": "cdn2/…,contextImage.jpg" },   // null bez zdjęcia
@@ -435,6 +435,10 @@ Response (200):
   "usage": { "prompt_tokens": 0, "completion_tokens": 0, "calls": 1, "cost_usd": 0.0 }   // null przy trafieniu w cache
 }
 ```
+
+Numery zgłoszeń użytkownika (`UD/<numer użytkownika>/…`) są szukane w całym tekście pisma, bo część jednostek nie podaje
+niczego więcej: numer bez swojej sprawy dostaje w `cases` osobną pozycję (same `ids`; `outcome` z jedynej sprawy pisma,
+inaczej `unknown`).
 
 Kolejność sygnałów dopasowania (malejąca waga): numer UD (tylko własny prefiks `UD/<numer użytkownika>/…`) → numer sprawy
 zapisany już w zgłoszeniu (RSOW/eRSOW/L.dz.) → numer rejestracyjny (spacje, mylone znaki 0/O 1/I 8/B 5/S 2/Z, literówka) →

@@ -9,6 +9,7 @@ use PHPUnit\Framework\TestCase;
 use function letter\addressSimilarity;
 use function letter\dateSimilarity;
 use function letter\damerauLevenshtein;
+use function letter\listingThreshold;
 use function letter\matchCase;
 use function letter\plateSimilarity;
 use function letter\timeSimilarity;
@@ -235,6 +236,27 @@ class LetterMatcherTest extends TestCase
         $r = matchCase(self::case(['date' => '2026-06-03', 'address' => ['city' => 'Wrocław'], 'vehicleMake' => 'TOYOTA']), $cands, 5);
         $this->assertSame('t', $r['candidates'][0]['appId']);
         $this->assertGreaterThan($r['candidates'][1]['score'] ?? 0, $r['candidates'][0]['score']);
+    }
+
+    public function testListingThresholdDependsOnTheBestScore(): void
+    {
+        $this->assertSame(80, listingThreshold(100));
+        $this->assertSame(80, listingThreshold(90));
+        $this->assertSame(50, listingThreshold(89));
+        $this->assertSame(50, listingThreshold(80));
+        $this->assertSame(30, listingThreshold(79));
+        $this->assertSame(30, listingThreshold(0));
+    }
+
+    public function testStrongCandidateHidesThoseBelowEighty(): void
+    {
+        $cands = [
+            self::cand('best', 'XO8T372', '2026-03-06T08:10:00', 'Przełajowa 14, Poznań'),
+            self::cand('weak', 'XO8T372', '2026-07-01T08:10:00', 'Przełajowa 14, Poznań'),
+        ];
+        $r = matchCase(self::case(['plate' => 'XO8T372', 'date' => '2026-03-06', 'time' => '08:10', 'address' => ['street' => 'Przełajowa', 'number' => '14']]), $cands, 5);
+        $this->assertGreaterThanOrEqual(90, $r['candidates'][0]['score']);
+        $this->assertSame(['best'], array_column($r['candidates'], 'appId'));
     }
 
     public function testAtMostThreeCandidatesAreListed(): void
