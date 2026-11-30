@@ -14,6 +14,8 @@ networks:
 # Dev: committed config.dev.php (mounted into webapp/builder) + optional services/.env.dev for extras.
 x-app-env: &app-env
   APP_ENV: ${APP_ENV:-prod}
+  # HMAC key of the user pseudonym in logs (Logger.php: logUserId, tools/inspect.sh). Same on prod and shadow.
+  LOG_PSEUDONYM_KEY: ${LOG_PSEUDONYM_KEY:-}
   SMTP_HOST: ${SMTP_HOST:-}
   SMTP_USER: ${SMTP_USER:-}
   EMAIL_SENDER: ${EMAIL_SENDER:-}

@@ -113,7 +113,7 @@ class Application extends JSONObject implements \JsonSerializable {
     private static function genSafeId(User $user): string {
         $id = substr(str_replace(['+', '/', '='], '', base64_encode(random_bytes(12))), 0, 12);
         if (\app\checkId($id))
-            throw new Exception("Identyfikator zgłoszenia '$id' dla '{$user->getEmail()}' już istnieje!");
+            throw new Exception("Identyfikator zgłoszenia '$id' już istnieje!");
         return $id;
     }
 

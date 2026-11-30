@@ -21,8 +21,8 @@ function getCustomErrorHandler(App $app): callable {
             $status = 500;
         }
 
-        $email = $_SESSION['user_email'] ?? 'niezalogowany';
-        $msg = $exception->getMessage() . " [$email], " . trimAbsolutePaths($exception->getFile())
+        // the user is already in every log line (Logger: logUserId)
+        $msg = $exception->getMessage() . ", " . trimAbsolutePaths($exception->getFile())
             . ':' . $exception->getLine();
 
         if (isProd() && $status >= 500 && $status !== 503) \Sentry\captureException($exception);

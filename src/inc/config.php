@@ -74,7 +74,22 @@ $FOOTER_LINKS = [
     ],
 ];
 
+/**
+ * Fails fast on a misconfigured environment instead of silently running with dev behaviour:
+ * APP_ENV must be one of dev/staging/prod, and the Firebase Auth emulator (tokens without
+ * signature checks) is allowed on dev only.
+ */
+function checkRuntimeEnvironment(string|false $appEnv, string|false $emulatorHost): void {
+    if (!in_array($appEnv, ['dev', 'staging', 'prod'], true)) {
+        throw new \RuntimeException("APP_ENV musi mieć wartość dev, staging albo prod (jest: '" . (string)$appEnv . "')");
+    }
+    if ($appEnv !== 'dev' && !empty($emulatorHost)) {
+        throw new \RuntimeException("FIREBASE_AUTH_EMULATOR_HOST jest dozwolone tylko przy APP_ENV=dev (jest: $appEnv)");
+    }
+}
+
 $_appEnv = getenv('APP_ENV');
+checkRuntimeEnvironment($_appEnv, getenv('FIREBASE_AUTH_EMULATOR_HOST'));
 $_configDev = __DIR__ . '/../config.dev.php';
 // Dev bootstrap: config.dev.php defines fixture keys, Mailpit DSN, etc.
 // getenv() below only fills constants the file did not set (cannot override defines).

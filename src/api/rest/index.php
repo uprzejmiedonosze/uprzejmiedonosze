@@ -602,7 +602,7 @@ $app->group('/api/rest/app', function (RouteCollectorProxy $group) { // APPLICAT
         $user = $request->getAttribute('user');
     
         if ($application->email !== $user->getEmail()) {
-            throw new HttpForbiddenException($request, "Użytkownik '{$user->getEmail()}' nie ma uprawnień do wysłania zgłoszenia '$appId'");
+            throw new HttpForbiddenException($request, "Brak uprawnień do wysłania zgłoszenia '$appId'");
         }
     
         $application = sendApplication($appId, $user);

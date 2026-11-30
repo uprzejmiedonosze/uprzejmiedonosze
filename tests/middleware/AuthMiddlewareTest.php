@@ -9,6 +9,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Slim\Exception\HttpBadRequestException;
+use Slim\Exception\HttpForbiddenException;
 use Slim\Exception\HttpUnauthorizedException;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Response;
@@ -19,14 +20,19 @@ use Slim\Psr7\Response;
  */
 class AuthMiddlewareTest extends TestCase
 {
+    private string|false $appEnv;
+
     protected function setUp(): void
     {
+        $this->appEnv = getenv('APP_ENV');
+        putenv('APP_ENV=dev'); // the emulator branch exists on dev only
         putenv('FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099');
     }
 
     protected function tearDown(): void
     {
         putenv('FIREBASE_AUTH_EMULATOR_HOST');
+        putenv($this->appEnv === false ? 'APP_ENV' : "APP_ENV={$this->appEnv}");
     }
 
     private static function jwt(array $payload): string
@@ -53,9 +59,33 @@ class AuthMiddlewareTest extends TestCase
 
     public function testValidTokenPassesTheUserOn(): void
     {
-        $user = $this->authenticate('Bearer ' . self::jwt(['email' => 'auth-test@example.com', 'user_id' => 'uid-1']));
+        $user = $this->authenticate('Bearer ' . self::jwt(['email' => 'auth-test@example.com', 'email_verified' => true, 'user_id' => 'uid-1']));
         self::assertNotNull($user);
         self::assertArrayHasKey('user_email', $user);
+    }
+
+    public function testUnverifiedEmailIsForbidden(): void
+    {
+        $this->expectException(HttpForbiddenException::class);
+        $this->authenticate('Bearer ' . self::jwt(['email' => 'auth-test@example.com', 'email_verified' => false, 'user_id' => 'uid-1']));
+    }
+
+    public function testMissingEmailVerifiedClaimIsForbidden(): void
+    {
+        $this->expectException(HttpForbiddenException::class);
+        $this->authenticate('Bearer ' . self::jwt(['email' => 'auth-test@example.com', 'user_id' => 'uid-1']));
+    }
+
+    public function testVerifiedClaimsMapToTheTokenOwnerOutsideDev(): void
+    {
+        putenv('APP_ENV=prod');
+        $request = (new ServerRequestFactory())->createServerRequest('GET', '/api/rest/user/apps');
+        $user = \AuthMiddleware::firebaseUserFromClaims(
+            ['email' => 'owner@example.com', 'email_verified' => true, 'user_id' => 'uid-42', 'name' => 'Jan'], 'tok', $request);
+        self::assertSame('owner@example.com', $user['user_email']);
+        self::assertSame('uid-42', $user['user_id']);
+        self::assertSame('Jan', $user['user_name']);
+        self::assertSame('tok', $user['token']);
     }
 
     public function testInvalidTokenIsUnauthorizedNotForbidden(): void

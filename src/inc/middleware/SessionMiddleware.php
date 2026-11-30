@@ -126,7 +126,7 @@ class ModeratorMiddleware extends SessionMiddleware {
 
         $user = $request->getAttribute('user');
         if (!$user->isModerator())
-            throw new HttpForbiddenException($request, "Użytkownik '{$user->getEmail()}' nie ma uprawnień dla tej strony");
+            throw new HttpForbiddenException($request, "Brak uprawnień do tej strony");
         return $handler->handle($request);
     }
 }
@@ -145,7 +145,7 @@ class AdminMiddleware extends SessionMiddleware {
 
         $user = $request->getAttribute('user');
         if (!$user->isAdmin())
-            throw new HttpForbiddenException($request, "Użytkownik '{$user->getEmail()}' nie ma uprawnień dla tej strony");
+            throw new HttpForbiddenException($request, "Brak uprawnień do tej strony");
         return $handler->handle($request);
     }
 }

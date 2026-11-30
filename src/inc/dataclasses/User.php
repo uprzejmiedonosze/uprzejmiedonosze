@@ -56,7 +56,7 @@ class User extends \JSONObject{
      */
     function encode(): string {
         if ($_SESSION['user_id'] == null) {
-            log_error("Can't encode user without user_id ({$this->data->email})");
+            log_error("Can't encode user without user_id (" . logUserId($this->data->email ?? null) . ")");
             return json_encode($this);
         }
         $clone = new User(json_encode($this));

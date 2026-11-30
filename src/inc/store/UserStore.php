@@ -13,7 +13,7 @@ current();
 function get(string $email, bool $dontDecode=false): User {
     $json = \store\get(TABLE, $email);
     if(!$json){
-        throw new \Exception("Próba pobrania nieistniejącego użytkownika '$email'", 404);
+        throw new \Exception("Próba pobrania nieistniejącego użytkownika (" . logUserId($email) . ")", 404);
     }
     $user = new User($json, $dontDecode);
     setSentryTag("userNumber", $user->getNumber() ?? 0);
