@@ -40,7 +40,7 @@ class WebhooksHandler extends AbstractHandler {
         $event = $request->getParsedBody();
         $id = $event['event-data']['id'] ?? null;
         if (!$id) {
-            log_info($event, true);
+            log_info('mailgun webhook without event id, keys: ' . implode(',', array_keys((array)$event)), true);
             throw new HttpForbiddenException($request, 'Missing event id.');
         }
 

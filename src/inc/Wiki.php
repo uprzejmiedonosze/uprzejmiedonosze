@@ -604,7 +604,7 @@ function save(\user\User $user, string $path, string $title, string $body, strin
         return (int)$page['current_rev'];
 
     $revId = savePage($path, $title, $body, $summary, $user->getEmail(), $user->getFirstName(), sectionOf($path));
-    log_info("wiki: $path rev $revId by {$user->getEmail()}");
+    log_info("wiki: $path rev $revId");
     return $revId;
 }
 

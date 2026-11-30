@@ -12,7 +12,7 @@ function hasServiceAccount(): bool {
 }
 
 function usingEmulator(): bool {
-    return !empty(getenv('FIREBASE_AUTH_EMULATOR_HOST'));
+    return \firebaseEmulatorEnabled();
 }
 
 /**
@@ -35,13 +35,13 @@ function resolveUid(string $email, ?string $fallbackUid = null): string {
             $auth = (new Factory)->withServiceAccount(serviceAccountPath())->createAuth();
             return $auth->getUserByEmail($email)->uid;
         } catch (\Throwable $e) {
-            log_info("passkey: resolveUid($email) lookup failed: {$e->getMessage()}");
+            log_info("passkey: resolveUid(" . logUserId($email) . ") lookup failed: {$e->getMessage()}");
         }
     }
     if ($fallbackUid) {
         return $fallbackUid;
     }
-    throw new \Exception("Nie udało się zweryfikować konta $email", 500);
+    throw new \Exception("Nie udało się zweryfikować konta", 500);
 }
 
 /**

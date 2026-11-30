@@ -49,9 +49,7 @@ class AuthMiddleware implements MiddlewareInterface {
             throw new HttpBadRequestException($request, 'Token not found in request');
         }
 
-        $usingEmulator = !empty(getenv('FIREBASE_AUTH_EMULATOR_HOST'));
-
-        if (!$usingEmulator) {
+        if (!firebaseEmulatorEnabled()) {
             $keys  = $this->getPublicKeys($request);
 
             @list($headersB64, $payloadB64, $sig) = explode('.', $jwt);
@@ -82,32 +80,13 @@ class AuthMiddleware implements MiddlewareInterface {
     }
 
     private function verifyToken($token, $request){
-        // $firebaseUser = \cache\get($token);
-        //if ($firebaseUser) return json_decode($firebaseUser, true);
-
-        $usingEmulator = !empty(getenv('FIREBASE_AUTH_EMULATOR_HOST'));
-
-        if ($usingEmulator) {
+        if (firebaseEmulatorEnabled()) {
             @list($headersB64, $payloadB64, $sig) = explode('.', $token);
             $payload = json_decode(base64_decode($payloadB64), true);
-
-            if (!$payload || !isset($payload['email'])) {
+            if (!is_array($payload) || empty($payload['email'])) {
                 throw new HttpUnauthorizedException($request, 'Invalid emulator token');
             }
-
-            return Array(
-                'user_email' => (isDev()) ? 'e@nieradka.net' : $payload['email'],
-                'user_name' => $payload['name'] ?? '',
-                'user_picture' => $payload['picture'] ?? '',
-                // Dev already pins the email to one account; pin the uid too, so
-                // every emulator account/session maps to the same identity. The
-                // in-memory emulator assigns a fresh uid per account/restart, and
-                // user data is encrypted per-uid, so without this a re-login
-                // (or switching Google vs email-link) fails to decrypt existing
-                // data. In prod the real Firebase uid is stable per user.
-                'user_id' => (isDev()) ? 'dev-user' : ($payload['user_id'] ?? $payload['sub'] ?? ''),
-                'token' => $token
-            );
+            return self::firebaseUserFromClaims($payload, $token, $request);
         }
 
         $factory = (new Factory)->withServiceAccount(__DIR__ . '/../../' . HOST . '-firebase-adminsdk.json');
@@ -115,25 +94,38 @@ class AuthMiddleware implements MiddlewareInterface {
 
         try {
             $verifiedIdToken = $auth->verifyIdToken($token);
-            $claims = $verifiedIdToken->claims();
-            $firebaseUser = Array(
-                'user_email' => (isDev()) ? 'e@nieradka.net' : $claims->get('email'),
-                'user_name' => $claims->get('name') ?? '',
-                'user_picture' => $claims->get('picture'),
-                'user_id' => $claims->get('user_id'),
-                'token' => $token
-            );
-            // \cache\set($token, json_encode($firebaseUser), 0, $claims->get('exp')->getTimestamp() - 60);
-            return $firebaseUser;
         } catch (FailedToVerifyToken | RevokedIdToken | UserDisabled $e) {
             throw new HttpUnauthorizedException($request, $e->getMessage(), $e);
-        } catch (Exception $e) {
-            if (isProd()) \Sentry\captureException($e);
-            throw new HttpForbiddenException($request, $e->getMessage(), $e);
         } catch (Throwable $e) {
             if (isProd()) \Sentry\captureException($e);
             throw new HttpForbiddenException($request, $e->getMessage(), $e);
         }
+        return self::firebaseUserFromClaims($verifiedIdToken->claims()->all(), $token, $request);
+    }
+
+    /**
+     * Claims of a verified ID token → the firebaseUser attribute. Reports and accounts are owned by
+     * email, so the email must be confirmed by Firebase (email link, Google, Apple; passkey custom
+     * tokens inherit it from the account): a token with an unconfirmed email is refused (403).
+     *
+     * Dev pins the email and uid to one account: the in-memory emulator assigns a fresh uid per
+     * account/restart, and user data is encrypted per-uid, so without this a re-login (or switching
+     * Google vs email-link) fails to decrypt existing data. In prod the real Firebase uid is stable.
+     */
+    public static function firebaseUserFromClaims(array $claims, string $token, Request $request): array {
+        if (empty($claims['email'])) {
+            throw new HttpUnauthorizedException($request, 'Token bez adresu e-mail');
+        }
+        if (($claims['email_verified'] ?? false) !== true) {
+            throw new HttpForbiddenException($request, 'Adres e-mail nie jest potwierdzony');
+        }
+        return [
+            'user_email' => isDev() ? 'e@nieradka.net' : $claims['email'],
+            'user_name' => $claims['name'] ?? '',
+            'user_picture' => $claims['picture'] ?? '',
+            'user_id' => isDev() ? 'dev-user' : ($claims['user_id'] ?? $claims['sub'] ?? ''),
+            'token' => $token,
+        ];
     }
 
     /**

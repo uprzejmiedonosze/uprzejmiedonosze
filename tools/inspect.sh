@@ -11,6 +11,28 @@ fi
 
 SQL="sqlite3 /var/www/${ENV}uprzejmiedonosze.net/db/store.sqlite"
 PARAM="$*"
+LOGS_URL="https://my.na-01.cloud.solarwinds.com/226499124363307008/logs?q="
+
+# Pseudonim użytkownika w logach – to samo co logUserId() w src/inc/Logger.php:
+# "u:" + 8 znaków hex z HMAC-SHA256(e-mail małymi literami, LOG_PSEUDONYM_KEY z services/.env.{prod|staging}).
+function log_user_id() {
+	local env_file key email
+	env_file="$(dirname "$0")/../services/.env.$([ -n "${ENV}" ] && echo staging || echo prod)"
+	key=$(grep -E '^LOG_PSEUDONYM_KEY=' "${env_file}" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d "\"'")
+	[ -z "${key}" ] && return 1
+	email=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -E 's/^[[:space:]]+|[[:space:]]+$//g')
+	printf 'u:%s' "$(printf '%s' "${email}" | openssl dgst -sha256 -hmac "${key}" | awk '{print $NF}' | cut -c1-8)"
+}
+
+function print_logs_url() {
+	local id
+	if id=$(log_user_id "$1"); then
+		echo "Logs (${id}):"
+		echo "      ${LOGS_URL}${id/:/%3A}"
+	else
+		echo "Logs: brak LOG_PSEUDONYM_KEY w services/.env.*"
+	fi
+}
 
 function print_app_url() {
 	echo "      https://${ENV}uprzejmiedonosze.net/ud-$1.html $2"
@@ -61,5 +83,7 @@ echo "Last 10 applications:"
 for key in $(ssh uprzejmiedonosze.net "${SQL} \"select key, json_extract(value, '$.status') from applications where ${WHERE2} and json_extract(value, '$.status') != 'draft' order by json_extract(value, '$.added') desc limit 10 \""); do
 	print_app_url "${key%|*}" "[${key#*|}]"
 done
+
+[[ ${PARAM} =~ @ ]] && print_logs_url "${PARAM}"
 exit 0
 

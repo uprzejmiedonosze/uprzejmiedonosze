@@ -118,6 +118,9 @@ Szczegóły i uzasadnienie: [ADR 0002](../docs/adr/0002-logging-via-journald.md)
 z poprawną severity i `LOG_IDENT`. nginx `error_log` tak samo (generowane przez `init.sh`), `access_log` na stdout.
 Nie przełączaj logów z powrotem na stdout/stderr — `catch_workers_output` w `www.conf` scala oba strumienie.
 
+**Bez e-maili w logach.** Logger dopisuje do linii pseudonim użytkownika `u:xxxxxxxx` (HMAC z `LOG_PSEUDONYM_KEY`, ten sam klucz na prod i shadow),
+nie e-mail. Nie wstawiaj e-maili do komunikatów `log_*` ani wyjątków – użyj `logUserId($email)`. `appId` i IP mogą być w logach.
+
 **Limity miejsca (host).** Logi aplikacji idą do journald — bez `SystemMaxUse` w `/etc/systemd/journald.conf`
 journal rośnie do 10% dysku (na prod było 4G). Kontenery na `json-file`, których nie obejmuje ten compose
 (`/opt/edge`: traefik/crowdsec/tailscale, `memcached`, `/opt/westival-static`, `/opt/parkowanie.szczecin.pl`),

@@ -8,8 +8,29 @@ function isStaging(): bool {
     return getenv('APP_ENV') === 'staging';
 }
 
+// Only an explicit APP_ENV=dev is dev. Unknown values are rejected at boot
+// (checkRuntimeEnvironment() in config.php), so a typo never turns on dev behaviour.
 function isDev(): bool {
-    return !isProd() && !isStaging();
+    return getenv('APP_ENV') === 'dev';
+}
+
+// Firebase Auth emulator: tokens are not signature-checked, so dev only.
+function firebaseEmulatorEnabled(): bool {
+    return isDev() && !empty(getenv('FIREBASE_AUTH_EMULATOR_HOST'));
+}
+
+/**
+ * User identifier for logs: `u:` + 8 hex of HMAC-SHA256(email) keyed with LOG_PSEUDONYM_KEY.
+ * Stable per user, so one person's requests can be filtered in Papertrail (tools/inspect.sh
+ * prints the link for an email), without the email itself ever leaving the server.
+ * Without a key: dev uses an empty key, other environments log `u:?` rather than a guessable hash.
+ */
+function logUserId(?string $email): string {
+    $email = strtolower(trim($email ?? ''));
+    if ($email === '') return '-';
+    $key = (string) getenv('LOG_PSEUDONYM_KEY');
+    if ($key === '' && !isDev()) return 'u:?';
+    return 'u:' . substr(hash_hmac('sha256', $email, $key), 0, 8);
 }
 
 function environment(): string {
@@ -122,7 +143,7 @@ function _log_write(int $severity, string $level, string|object|array|null $msg,
         $msg = print_r($msg, true);
 
     $ip = $_SERVER['REMOTE_ADDR'] ?? '';
-    $user = "[" . ($_SESSION['user_email'] ?? '') . ']';
+    $user = "[" . logUserId($_SESSION['user_email'] ?? null) . ']';
 
     // Caller of log_debug()/log_info()/log_error(), not of this helper.
     $debug_backtrace = debug_backtrace();

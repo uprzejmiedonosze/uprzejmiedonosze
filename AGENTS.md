@@ -59,7 +59,8 @@ Single test: `docker exec webapp ./vendor/phpunit/phpunit/phpunit --filter TestC
   inventing a new pattern. Match surrounding naming and comment density; new identifiers in English, Polish domain
   names kept as-is (see glossary).
 - **Config & secrets** come from `services/.env.{dev,staging,prod,shadow}` (gitignored) via `getenv()` in
-  `src/inc/config.php`. Key constants: `APP_ENV`, `APP_HOST`, `APP_ROOT`, `CRYPTO_*`, `OAUTH_*`, `B2_*`, `MEMCACHED_HOST`.
+  `src/inc/config.php`. Key constants: `APP_ENV` (only `dev`/`staging`/`prod`, anything else fails at boot; the Firebase emulator is dev-only),
+  `APP_HOST`, `APP_ROOT`, `CRYPTO_*`, `OAUTH_*`, `B2_*`, `MEMCACHED_HOST`, `LOG_PSEUDONYM_KEY`.
 - **Logging:** only `log_debug` / `log_info` / `log_error` from `src/inc/Logger.php` (ADR 0002).
 - **Verification:** `make test`; UI changes via `curl` against local docker — the user does visual review.
 - **Commits:** use the `/commit` command (tests → changelog on `main` → commit → push on `main`).
@@ -85,6 +86,8 @@ Single test: `docker exec webapp ./vendor/phpunit/phpunit/phpunit --filter TestC
   `curl -s -H "Cookie: UDSESSIONID=<VALUE>" "https://staging.uprzejmiedonosze.net/api/geo/LAT,LON/n"` (`SESSION_ID` in `cypress/support/commands.js`; HTTP 403 = the staging test session expired — see the `sm-unit` skill for a Nominatim fallback).
 - **Logs:** use the `papertrail` skill (SolarWinds API), not the `papertrail` CLI gem (it silently returns only ~the last
   hour). Filter by app ID (e.g. `filter=DGwu66uMCYBb`), then by the user's IP to trace their session (`filter=37.30.44.131 geo`).
+  Logs never contain a user's email: each line carries the pseudonym `u:xxxxxxxx` (`logUserId()` in `Logger.php`,
+  HMAC with `LOG_PSEUDONYM_KEY`). `tools/inspect.sh <email>` prints the Papertrail link for that user.
 - **SM/Police units:** City Guards have priority over Police; never rename or reuse a unit key — see `src/api/AGENTS.md`
   and ADR 0001.
 

@@ -14,7 +14,7 @@ class DocHandler extends AbstractHandler {
         $petition = \generator\get($petitionId);
 
         if ($petition->email !== $user->getEmail()) {
-            throw new HttpForbiddenException($request, "Użytkownik '{$user->getEmail()}' nie jest właścicielem petycji '$petitionId'");
+            throw new HttpForbiddenException($request, "Brak uprawnień do petycji '$petitionId'");
         }
 
         if (!empty($petition->recipient)) {

@@ -28,7 +28,7 @@ class AppMiddleware implements MiddlewareInterface {
         $user = $request->getAttribute('user');
 
         if ($this->failOnWrongOwnership && $application->email !== $user->getEmail()) {
-            throw new HttpForbiddenException($request, "User '{$user->getEmail()}' is not allowed to change app '$appId'");
+            throw new HttpForbiddenException($request, "Brak uprawnień do zgłoszenia '$appId'");
         }
 
         unset($application->browser);

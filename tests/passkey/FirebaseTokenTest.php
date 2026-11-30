@@ -16,9 +16,18 @@ use UprzejmieDonosze\Tests\DatabaseTestCase;
  */
 class FirebaseTokenTest extends DatabaseTestCase
 {
+    private string|false $appEnv;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->appEnv = getenv('APP_ENV');
+    }
+
     protected function tearDown(): void
     {
         putenv('FIREBASE_AUTH_EMULATOR_HOST');
+        putenv($this->appEnv === false ? 'APP_ENV' : "APP_ENV={$this->appEnv}");
         parent::tearDown();
     }
 
@@ -44,6 +53,7 @@ class FirebaseTokenTest extends DatabaseTestCase
 
     public function testCustomTokenDevFallbackProducesAWellFormedUnsignedJwtForTheEmulator(): void
     {
+        putenv('APP_ENV=dev'); // the emulator is honoured on dev only
         putenv('FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099');
         self::assertTrue(\passkey\usingEmulator());
 
