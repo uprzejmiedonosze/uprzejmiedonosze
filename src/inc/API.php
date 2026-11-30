@@ -586,6 +586,28 @@ function applicationToRest(Application $application): array {
 }
 
 /**
+ * Cudze zgłoszenie w REST (GET /api/rest/app/{id} dla nie-właściciela): wyłącznie to, co pokazuje publiczna strona
+ * zgłoszenia, z białej listy pól. Nigdy e-mail zgłaszającego, numer UD (zawiera numer użytkownika), numer sprawy,
+ * komentarze, historia statusów, dane wysyłki, szyfrogramy ani surowe ścieżki zdjęć (`cdn2/{userNumber}/{appId},…`) –
+ * zdjęcie tylko przez getSafeImageUrl(), z tymi samymi regułami co galeria tablicy (pikselizacja, twarze).
+ */
+function applicationPublicToRest(Application $application, ?User $viewer): array {
+    $application->isAppOwner = false;
+    $application->showImage = $application->canImageBeShown(whoIsWathing: $viewer);
+    return [
+        'id' => $application->id,
+        'date' => $application->date ?? null,
+        'status' => $application->status ?? null,
+        'category' => $application->category ?? null,
+        'carInfo' => ['plateId' => $application->carInfo->plateId ?? null],
+        'recipient' => recipientData($application),
+        'imageUrl' => $application->getSafeImageUrl(),
+        'imageHint' => $application->getSafeImageHint(),
+        'isOwn' => false,
+    ];
+}
+
+/**
  * Pozycja listy GET /api/rest/user/apps: applicationToRest() plus liczniki recydywy na oznaczenie przy zgłoszeniu
  * (te same, które web pokazuje na liście – _application-short.html.twig). Bez historii: tę klient pobiera osobno.
  */

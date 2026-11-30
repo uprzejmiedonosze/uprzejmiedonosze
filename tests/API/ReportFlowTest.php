@@ -309,6 +309,49 @@ class ReportFlowTest extends DatabaseTestCase
         $this->assertTrue($data['recipient']['isPolice']); // a fresh user defaults to Policja (see ApplicationTest::testWithUser)
     }
 
+    /**
+     * GET /api/rest/app/{id} dla nie-właściciela: ID cudzego zgłoszenia nie może prowadzić do e-maila zgłaszającego,
+     * numeru UD (zawiera numer użytkownika), numeru sprawy, komentarzy, historii ani surowych ścieżek zdjęć.
+     */
+    public function testApplicationPublicToRestExposesOnlyWhitelistedFields(): void
+    {
+        $owner = $this->savedUser('owner-public@example.com');
+        $app = $this->appWithImages($owner);
+        $app->carInfo = new \JSONObject();
+        $app->carInfo->plateId = 'ZS54321';
+        $app->number = 'UD/77/123';
+        $app->externalId = 'SM-2026-0042';
+        $app->privateComment = 'tajne';
+        $app->comments = ['2026-11-30' => 'komentarz'];
+        $app->statusHistory = ['2026-11-30' => 'draft'];
+        $app->contextImage->galleryReady = true; // bez generowania pliku galerii (dysk/B2) w teście
+        \app\save($app);
+        $appId = $app->id;
+
+        // inny użytkownik (inny UID → zgłoszenie zostaje zaszyfrowane)
+        $stranger = $this->savedUser('stranger-public@example.com');
+        $_SESSION['user_id'] = 'phpunit-other-user-id';
+        $foreign = \app\get($appId);
+        $this->assertFalse($foreign->isAppOwner($stranger));
+
+        $data = applicationPublicToRest($foreign, $stranger);
+
+        $this->assertSame(
+            ['id', 'date', 'status', 'category', 'carInfo', 'recipient', 'imageUrl', 'imageHint', 'isOwn'],
+            array_keys($data));
+        $this->assertSame($appId, $data['id']);
+        $this->assertSame(['plateId' => 'ZS54321'], $data['carInfo']);
+        $this->assertFalse($data['isOwn']);
+
+        $json = json_encode($data);
+        foreach (['owner-public@example.com', 'UD/77/123', 'SM-2026-0042', 'tajne', 'komentarz', 'Test User', 'Testowa'] as $secret) {
+            $this->assertStringNotContainsString($secret, $json, "poza białą listą: $secret");
+        }
+        // zdjęcie tylko przez zaszyfrowaną ścieżkę – bez cdn2/{userNumber}/{appId}
+        $this->assertStringNotContainsString('cdn2/x/', $json);
+        $this->assertStringNotContainsString(",contextImage", $json);
+    }
+
     public function testConfirmationDataMatchesTheWebConfirmationPage(): void
     {
         $user = $this->savedUser();

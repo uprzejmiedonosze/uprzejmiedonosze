@@ -70,11 +70,18 @@ class StaticPagesHandler extends AbstractHandler {
         $application = \app\get($appId);
     
         $user = $request->getAttribute('user');
-    
+
+        // og:image jak w galerii tablicy (getSafeImageUrl, reguły pikselizacji i twarzy), nie surowa miniatura.
+        // Kopia, bo isAppOwner/showImage ustawione na $application zmieniłyby to, co widzi szablon.
+        $ogApp = clone $application;
+        $ogApp->isAppOwner = false;
+        $ogApp->showImage = $ogApp->canImageBeShown(whoIsWathing: null);
+        $ogImage = isset($application->contextImage->thumb) ? $ogApp->getSafeImageUrl() : null;
+
         return AbstractHandler::renderHtml($request, $response, "zgloszenie", [
             'title' => "Zgłoszenie {$application->getNumber()} z dnia {$application->getDate()}",
             'shortTitle' => "Zgłoszenie {$application->getNumber()}",
-            'image' => $application->contextImage->thumb,
+            'image' => $ogImage,
             'description' => "Samochód o nr. rejestracyjnym {$application->carInfo->plateId}. " .
                 $application->getCategory()->getInformal(),
             'app' => $application,
@@ -186,8 +193,8 @@ class StaticPagesHandler extends AbstractHandler {
 
             if($app->showImage) {
                 $imagesCount++;
-                // og:image points at the raw thumb, which is never blurred
-                if (!$image && ($app->faces->count ?? 0) == 0) $image = $app->contextImage->thumb;
+                // og:image: zdjęcie z galerii (zaszyfrowana ścieżka), nigdy surowa miniatura.
+                if (!$image && ($app->faces->count ?? 0) == 0) $image = $app->getSafeImageUrl();
             }
         }
 
