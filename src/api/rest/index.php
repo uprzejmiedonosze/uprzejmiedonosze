@@ -336,7 +336,13 @@ $app->group('/api/rest/app', function (RouteCollectorProxy $group) { // APPLICAT
     $group->get('/{appId}', function (Request $request, Response $response) {
         $user = $request->getAttribute('user');
         $application = $request->getAttribute('application');
-    
+
+        // Cudze zgłoszenie: tylko publiczna biała lista pól.
+        if (!$application->isAppOwner($user)) {
+            $response->getBody()->write(json_encode(applicationPublicToRest($application, $user)));
+            return $response;
+        }
+
         $twig = initBareTwig();
         $user = \user\current();
         $sex = ($user)? $user->getSex(): SEXSTRINGS['?'];
@@ -348,11 +354,7 @@ $app->group('/api/rest/app', function (RouteCollectorProxy $group) { // APPLICAT
         ]);
     
         $application->formattedText = json_decode($appJson);
-    
-        if ($application->email !== $user->getEmail()) {
-            $application->user = '';
-        }
-    
+
         $response->getBody()->write(json_encode(applicationToRest($application)));
         return $response;
     })  ->add(new AppMiddleware(failOnWrongOwnership: false));

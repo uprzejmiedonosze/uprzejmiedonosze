@@ -128,6 +128,12 @@ No POST parameters are required.
 
 Returns application data by id.
 
+- **Owner:** the full application (as `applicationToRest`, plus `formattedText`).
+- **Anyone else:** only the public whitelist (`applicationPublicToRest`):
+  `{ id, date, status, category, carInfo: { plateId }, recipient, imageUrl, imageHint, isOwn: false }`.
+  It never contains the reporter's email, UD number, case number (`externalId`), comments, status history,
+  `sent`, ciphertexts or raw photo paths. `imageUrl` is the gallery URL (pixelation and face rules as on the plate page).
+
 ### POST `/api/rest/app/{appId}`
 
 Saves the report form (web: "Dalej" → `/app/confirm`); status becomes `ready`. Requires both
