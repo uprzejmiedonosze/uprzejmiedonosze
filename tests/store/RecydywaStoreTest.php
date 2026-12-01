@@ -108,6 +108,57 @@ class RecydywaStoreTest extends DatabaseTestCase
         self::assertEquals(1, count($detailed->apps));
     }
 
+    /** Saves a confirmed-fined report on $plateId by $email (encrypted with that user's own session). */
+    private function saveReport(string $id, string $email, string $plateId, string $date, string $number, string $externalId): void
+    {
+        $app = $this->getApp();
+        $_SESSION['user_email'] = $email;
+        $_SESSION['user_id'] = "uid-$email";
+        $user = new User();
+        $user->data->email = $email;
+        \user\save($user);
+        $app->id = $id;
+        $app->email = $email;
+        $app->date = $date;
+        $app->number = $number;
+        $app->externalId = $externalId;
+        $app->carInfo->plateId = $plateId;
+        \app\save($app);
+    }
+
+    public function testGetDetailedNeverExposesOtherReporters(): void
+    {
+        // the other reporter's report is the oldest one, so it is the one lastTicket describes
+        $this->saveReport('k2-theirs', 'them@example.com', 'K2TEST1', '2026-01-01T10:00:00', 'UD/77/1', 'SM-THEIRS');
+        $this->saveReport('k2-mine', 'me@example.com', 'K2TEST1', '2026-02-01T10:00:00', 'UD/88/1', 'SM-MINE');
+        $_SESSION['user_email'] = 'me@example.com';
+        $_SESSION['user_id'] = 'uid-me@example.com';
+
+        $detailed = \recydywa\getDetailed('K2TEST1');
+        $json = json_encode($detailed);
+
+        self::assertCount(2, $detailed->apps);
+        foreach ($detailed->apps as $entry) {
+            self::assertSame(['reporter', 'owner'], array_keys((array)$entry));
+        }
+        self::assertCount(2, array_unique(array_map(fn($e) => $e->reporter, $detailed->apps)));
+        foreach (['@', 'UD\/77', 'SM-THEIRS', 'UD\/88', 'SM-MINE'] as $secret) {
+            self::assertStringNotContainsString($secret, $json, "poza białą listą: $secret");
+        }
+        self::assertStringContainsString('innej osoby', $detailed->lastTicket);
+    }
+
+    public function testGetDetailedShowsNumbersOfOwnLastTicket(): void
+    {
+        $this->saveReport('k2-own-only', 'me@example.com', 'K2TEST2', '2026-02-01T10:00:00', 'UD/88/2', 'SM-MINE');
+        $_SESSION['user_email'] = 'me@example.com';
+
+        $detailed = \recydywa\getDetailed('K2TEST2');
+
+        self::assertStringContainsString('UD/88/2', $detailed->lastTicket);
+        self::assertStringContainsString('SM-MINE', $detailed->lastTicket);
+    }
+
     public function testAddToGallery(): void
     {
         $app = $this->getApp();

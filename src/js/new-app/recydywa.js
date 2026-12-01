@@ -8,7 +8,7 @@ export async function updateRecydywa(appId) {
     const recydywa = await getRecydywa(appId)
     const appsCnt = recydywa?.apps.length || 0
     const onlyme = (recydywa?.apps.filter(item => !item.owner).length || 0) == 0
-    const uniqueUsers = new Set(recydywa?.apps.map(item => item.email)).size
+    const uniqueUsers = new Set(recydywa?.apps.map(item => item.reporter)).size
 
     if (appsCnt == 0) {
         if (overlay) {
