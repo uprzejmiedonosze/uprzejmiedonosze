@@ -74,26 +74,39 @@ function getDetailed(string $plateId): JSONObject {
         json_extract(value, '$.date')
     SQL;
 
-    $apps = \app\byPlate($plateId);
+    $currentEmail = \user\currentEmail();
     $apps = array_map(
         fn($app) => new JSONObject(array(
             'status' => $app->status,
             'externalId' => $app->externalId ?? '',
-            'email' => \crypto\encode($app->email, $_SESSION['user_id'], $plateId),
-            'owner' => $app->email == \user\currentEmail(),
+            'email' => $app->email,
+            'owner' => $app->email == $currentEmail,
             'smCity' => $app->smCity,
             'stopAgresji' => $app->stopAgresji(),
             'date' => $app->date,
             'number' => $app->number,
             'addedToGallery' => $app->addedToGallery->state ?? null)),
-        $apps);
+        \app\byPlate($plateId));
 
     $ret = new JSONObject();
-    $ret->apps = $apps;
+    $ret->apps = publicPlateEntries($apps);
     $ret->lastTicket = lastTicket($apps);
     $ret->isPresentInGallery = isPresentInGallery($apps);
     $ret->plateId = cleanPlateId($plateId);
     return $ret;
+}
+
+/**
+ * Entries of getDetailed() as sent to the client: only whether the report is the viewer's own and an
+ * identifier of its reporter (`r1`, `r2`…) that is valid within this one response, so the client can
+ * count distinct reporters. No email, UD number, case number or date of anyone else's report.
+ */
+function publicPlateEntries(array $apps): array {
+    $reporters = [];
+    return array_map(function ($app) use (&$reporters) {
+        $reporters[$app->email] ??= 'r' . (count($reporters) + 1);
+        return new JSONObject(['reporter' => $reporters[$app->email], 'owner' => $app->owner]);
+    }, $apps);
 }
 
 function lastTicket(array $recydywa): string {
@@ -112,13 +125,16 @@ function lastTicket(array $recydywa): string {
         $by = $lastTicket->owner ? 'Np. twoje zgłoszenie' : 'Np. zgłoszenie innej osoby';
     }
     
-    $number = htmlspecialchars($lastTicket->number) . ($lastTicket->externalId ? " (" . htmlspecialchars(strtoupper($lastTicket->externalId)) . ")" : '');
+    // UD number (carries the reporter's user number) and case number only for the viewer's own report
+    $number = $lastTicket->owner
+        ? ' numer ' . htmlspecialchars($lastTicket->number) . ($lastTicket->externalId ? " (" . htmlspecialchars(strtoupper($lastTicket->externalId)) . ")" : '')
+        : '';
     $date = formatDateTime($lastTicket->date, 'd.MM.y');
     
     $sm = \SM::resolve($lastTicket->smCity, $lastTicket->stopAgresji);
     $smShort = $sm->getShortName();
 
-    return "$penalty$by wykroczenia z dnia $date numer $number wysłane do $smShort.";
+    return "$penalty$by wykroczenia z dnia $date$number wysłane do $smShort.";
 }
 
 function isPresentInGallery(array $recydywa): bool {
