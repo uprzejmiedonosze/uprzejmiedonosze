@@ -63,7 +63,8 @@ function stage(User $user, string $bytes, array $meta = []): array {
     [$width, $height] = getimagesizefromstring($jpeg);
 
     $dir = ROOT . relDir($user);
-    if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
+    // Aplikacja wysyła zdjęcia równolegle: przegrany wyścig o katalog daje ostrzeżenie, które handler zamienia w 500.
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
         throw new \Exception('Nie udało się zapisać zdjęcia', 500);
     }
 
