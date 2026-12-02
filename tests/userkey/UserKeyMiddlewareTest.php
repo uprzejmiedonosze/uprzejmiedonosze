@@ -134,6 +134,38 @@ class UserKeyMiddlewareTest extends DatabaseTestCase
         self::assertNotNull(\userkey\Keyring::get(self::EMAIL));
     }
 
+    public function testCurrentUserLoadedBeforeTheKeyIsReloadedAfterUnlock(): void
+    {
+        $_SESSION['user_email'] = self::EMAIL;
+        \userkey\unlock(self::EMAIL, $this->userKey);
+        $user = new \user\User();
+        $user->data->email = self::EMAIL;
+        $user->data->name = 'Anna Nowak';
+        $user->data->address = 'Rynek 1, Kraków';
+        \user\save($user);
+        \userkey\Keyring::clear();
+
+        // jak przy dołączaniu UserStore.php: current() bez klucza → pusty użytkownik w pamięci podręcznej
+        \user\resetCurrent();
+        self::assertSame('', \user\current()->data->name ?? '');
+
+        $seen = null;
+        $handler = new class($seen) implements RequestHandlerInterface {
+            public function __construct(public mixed &$seen) {}
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                $this->seen = \user\current()->data->name;
+                return new Response(200);
+            }
+        };
+        $request = (new ServerRequestFactory())->createServerRequest('GET', 'https://localhost/app/account')
+            ->withCookieParams([\userkey\cookieName() => $this->b64($this->userKey)]);
+
+        (new \UserKeyMiddleware())->process($request, $handler);
+
+        self::assertSame('Anna Nowak', $seen);
+    }
+
     public function testLoginPagesAreExempt(): void
     {
         $_SESSION['user_email'] = self::EMAIL;

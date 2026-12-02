@@ -52,8 +52,10 @@ class TokenSessionMiddleware implements MiddlewareInterface {
         $presented = $request->hasHeader(\userkey\HEADER);
         $key = \userkey\keyFromClient($request->getHeaderLine(\userkey\HEADER) ?: null);
         if ($key) {
+            // MCP nie kolejkuje migracji (DEK z tokenu); appka tak – także bez ponownego logowania po aktualizacji
+            $uid = $request->getAttribute('mcpScopes') === null ? ($_SESSION['user_id'] ?? null) : null;
             try {
-                \userkey\unlock($email, $key);
+                \userkey\unlock($email, $key, $uid);
             } catch (\userkey\InvalidKeyException $e) {
                 return self::error(403, $e->getMessage(), ['keyRequired' => true]); // appka pobierze klucz od nowa
             }

@@ -32,7 +32,7 @@ final class Keyring {
     /** @var array<string,string> */
     private static array $deks = [];
 
-    public static function set(string $email, string $dek): void {
+    public static function set(string $email, #[\SensitiveParameter] string $dek): void {
         self::$deks[$email] = $dek;
     }
 
@@ -56,7 +56,7 @@ function devKey(): string {
 }
 
 /** K_u przedstawiony przez klienta albo (tylko dev) klucz deweloperski. */
-function keyFromClient(?string $b64): ?string {
+function keyFromClient(#[\SensitiveParameter] ?string $b64): ?string {
     return \crypto\keyFromB64($b64) ?? (\isDev() ? devKey() : null);
 }
 
@@ -90,9 +90,9 @@ function status(string $email): string {
 /**
  * Otwiera DEK konta kluczem K_u i wkłada go do Keyring. Gdy konto nie ma jeszcze klucza, tworzy DEK (jeden na
  * konto: INSERT OR IGNORE + ponowny odczyt, więc równoległe logowania dostaną ten sam). Zły K_u to błąd 403 –
- * nigdy nowy klucz. Z $uid (logowanie) konto z danymi v1 trafia do kolejki nocnej migracji.
+ * nigdy nowy klucz. Z $uid konto z danymi v1 trafia do kolejki nocnej migracji (raz, nie przy każdym żądaniu).
  */
-function unlock(string $email, string $userKey, ?string $uid = null): string {
+function unlock(string $email, #[\SensitiveParameter] string $userKey, ?string $uid = null): string {
     $row = row($email);
     if (!$row) {
         $dek = random_bytes(\crypto\KEY_BYTES);
@@ -113,10 +113,16 @@ function unlock(string $email, string $userKey, ?string $uid = null): string {
         throw new InvalidKeyException();
     }
     Keyring::set($email, $dek);
-    if ($uid && empty($row['migrated_at'])) {
+    if ($uid && empty($row['migrated_at']) && !isQueued($email)) {
         enqueueMigration($email, $uid, $dek);
     }
     return $dek;
+}
+
+function isQueued(string $email): bool {
+    $stmt = \store\prepare('SELECT 1 FROM ' . MIGRATIONS . ' WHERE email = :e');
+    $stmt->execute([':e' => $email]);
+    return (bool) $stmt->fetchColumn();
 }
 
 function migrationKey(): ?string {
@@ -126,7 +132,7 @@ function migrationKey(): ?string {
 }
 
 /** Para (UID, DEK) dla nocnej migracji, owinięta MIGRATION_KEY. Bez klucza w env – tylko migracja przyciskiem. */
-function enqueueMigration(string $email, string $uid, string $dek): void {
+function enqueueMigration(string $email, string $uid, #[\SensitiveParameter] string $dek): void {
     $key = migrationKey();
     if (!$key) {
         return;
@@ -147,7 +153,7 @@ function enqueueMigration(string $email, string $uid, string $dek): void {
  * @return array{user:int, apps:int, skipped:int, migrated:bool}
  * @SuppressWarnings(PHPMD.Superglobals)
  */
-function migrateUser(string $email, string $uid, string $dek): array {
+function migrateUser(string $email, string $uid, #[\SensitiveParameter] string $dek): array {
     $prev = ['user_id' => $_SESSION['user_id'] ?? null, 'user_email' => $_SESSION['user_email'] ?? null];
     $_SESSION['user_id'] = $uid; // v1: klucz z UID do odczytu
     $_SESSION['user_email'] = $email;
@@ -190,14 +196,15 @@ function migrateUser(string $email, string $uid, string $dek): array {
 }
 
 /**
- * Nocna migracja kont z kolejki. Pomija konta z połączeniami MCP sprzed W1 (tokeny bez owiniętego DEK) – po
- * migracji przestałyby działać; takie konto migruje się po ponownym połączeniu albo przyciskiem.
+ * Nocna migracja kont z kolejki. Wpis jest kasowany po każdej próbie, także nieudanej: para (UID, DEK) nie może
+ * leżeć pod MIGRATION_KEY dłużej niż do najbliższej nocy. Konto, które nie dało się w pełni przepisać, zostaje
+ * „pending” – wraca do kolejki przy kolejnym logowaniu, a użytkownik ma przycisk.
  *
  * @return array<string,int> liczniki do logu
  */
 function processQueue(int $limit = 500): array {
     $key = migrationKey();
-    $totals = ['users' => 0, 'apps' => 0, 'skipped' => 0, 'waitingForMcp' => 0, 'failed' => 0];
+    $totals = ['users' => 0, 'apps' => 0, 'skipped' => 0, 'failed' => 0];
     if (!$key) {
         return $totals;
     }
@@ -206,20 +213,20 @@ function processQueue(int $limit = 500): array {
     $rows->execute();
     foreach ($rows->fetchAll(\PDO::FETCH_ASSOC) as $row) {
         $email = $row['email'];
-        if (\oauth\hasLegacyTokens($email)) {
-            $totals['waitingForMcp']++;
-            continue;
-        }
         try {
             $payload = json_decode(\crypto\decodeV2($row['payload'], $key, "migration:$email"), true, flags: JSON_THROW_ON_ERROR);
             $stats = migrateUser($email, $payload['uid'], base64_decode($payload['dek']));
             $totals['users'] += $stats['migrated'] ? 1 : 0;
             $totals['apps'] += $stats['apps'];
             $totals['skipped'] += $stats['skipped'];
+            if ($stats['skipped']) {
+                \log_info('migrate-keys ' . \logUserId($email) . ": pominięto {$stats['skipped']} zgłoszeń", true);
+            }
         } catch (\Throwable $e) {
             $totals['failed']++;
             \log_error('migrate-keys ' . \logUserId($email) . ': ' . get_class($e));
         } finally {
+            \store\prepare('DELETE FROM ' . MIGRATIONS . ' WHERE email = :e')->execute([':e' => $email]);
             Keyring::clear();
         }
     }
@@ -243,7 +250,7 @@ function cookieName(): string {
  * Lax jak ciasteczko sesji: przy wejściu z linku w mailu klucz przychodzi razem z sesją. Ciasteczko samo niczego
  * nie autoryzuje (bez sesji nic nie otwiera), więc Strict dawałby tylko dodatkowe przekierowanie.
  */
-function cookieHeader(?string $userKeyB64): string {
+function cookieHeader(#[\SensitiveParameter] ?string $userKeyB64): string {
     $value = $userKeyB64 ?? '';
     $ttl = $userKeyB64 === null ? 0 : SESSION_TTL_LOGGED_IN;
     return sprintf('%s=%s; Path=/; Max-Age=%d; HttpOnly; SameSite=Lax%s',
