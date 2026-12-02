@@ -31,7 +31,7 @@ class UserKeyMiddleware implements MiddlewareInterface {
         $key = \userkey\keyFromClient($cookie);
         if ($key) {
             try {
-                \userkey\unlock($email, $key);
+                \userkey\unlock($email, $key, $_SESSION['user_id'] ?? null);
                 \user\resetCurrent();
             } catch (\userkey\InvalidKeyException) {
                 $key = null;

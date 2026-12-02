@@ -48,11 +48,11 @@ final class PendingDek {
     public static ?string $dek = null;
 }
 
-function wrapDek(?string $dek, string $secret, string $kind): ?string {
+function wrapDek(#[\SensitiveParameter] ?string $dek, #[\SensitiveParameter] string $secret, string $kind): ?string {
     return $dek ? \crypto\encodeV2($dek, \crypto\keyFromSecret($secret, "mcp-$kind"), "mcp:$kind") : null;
 }
 
-function unwrapDek(?string $wrapped, string $secret, string $kind): ?string {
+function unwrapDek(?string $wrapped, #[\SensitiveParameter] string $secret, string $kind): ?string {
     if (!$wrapped) {
         return null;
     }
@@ -61,20 +61,6 @@ function unwrapDek(?string $wrapped, string $secret, string $kind): ?string {
     } catch (\crypto\DecodingException) {
         return null;
     }
-}
-
-/** Żywe tokeny MCP konta sprzed W1 (bez DEK) – po migracji konta przestałyby działać. */
-function hasLegacyTokens(string $email): bool {
-    $stmt = \store\prepare(
-        'SELECT 1 FROM oauth_access_tokens
-          WHERE user_email = :e AND revoked = 0 AND wrapped_dek IS NULL AND expires_at > :now
-         UNION ALL
-         SELECT 1 FROM oauth_refresh_tokens r JOIN oauth_users u ON u.user_id = r.user_id
-          WHERE u.user_email = :e AND r.revoked = 0 AND r.wrapped_dek IS NULL AND r.expires_at > :now
-         LIMIT 1'
-    );
-    $stmt->execute([':e' => $email, ':now' => date('Y-m-d H:i:s')]);
-    return (bool) $stmt->fetchColumn();
 }
 
 /**

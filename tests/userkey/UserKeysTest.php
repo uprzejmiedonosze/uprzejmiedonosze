@@ -258,8 +258,7 @@ class UserKeysTest extends DatabaseTestCase
         putenv('MIGRATION_KEY=' . base64_encode(random_bytes(32)));
         $this->seedV1Account();
         \userkey\unlock(self::EMAIL, $this->userKey, self::UID); // logowanie nową wersją
-        self::assertNotFalse(\store\prepare('SELECT 1 FROM key_migrations WHERE email = :e')
-            ->execute([':e' => self::EMAIL]));
+        self::assertTrue(\userkey\isQueued(self::EMAIL));
         Keyring::clear();
         $_SESSION = [];
 
@@ -272,20 +271,39 @@ class UserKeysTest extends DatabaseTestCase
         self::assertSame(0, (int) $left->fetchColumn(), 'para (UID, DEK) skasowana po migracji');
     }
 
-    public function testNightlyQueueWaitsForLegacyMcpConnections(): void
+    public function testNightlyQueueForgetsThePairEvenWhenReportsAreSkipped(): void
+    {
+        putenv('MIGRATION_KEY=' . base64_encode(random_bytes(32)));
+        $this->seedV1Account();
+        \app\save($this->newApp('w1-other-uid', self::EMAIL));
+        $_SESSION['user_id'] = 'some-other-uid'; // zgłoszenie zaszyfrowane innym UID – nie da się go odczytać
+        $app = $this->newApp('w1-unreadable', self::EMAIL);
+        \app\save($app);
+        \userkey\unlock(self::EMAIL, $this->userKey, self::UID);
+        Keyring::clear();
+        $_SESSION = [];
+
+        $totals = \userkey\processQueue();
+
+        self::assertSame(1, $totals['skipped']);
+        self::assertSame('pending', \userkey\status(self::EMAIL), 'konto czeka na kolejne logowanie albo przycisk');
+        self::assertFalse(\userkey\isQueued(self::EMAIL), 'para (UID, DEK) nie zostaje pod MIGRATION_KEY');
+    }
+
+    public function testPendingAccountIsQueuedOnce(): void
     {
         putenv('MIGRATION_KEY=' . base64_encode(random_bytes(32)));
         $this->seedV1Account();
         \userkey\unlock(self::EMAIL, $this->userKey, self::UID);
-        \store\prepare('INSERT INTO oauth_access_tokens (token_hash, client_id, user_id, user_email, scopes, resource, revoked, expires_at, created_at)
-            VALUES (:h, :c, :u, :e, :s, :r, 0, :exp, :now)')->execute([
-            ':h' => \oauth\tokenHash('legacy'), ':c' => 'client-1', ':u' => self::UID, ':e' => self::EMAIL, ':s' => 'reports:read',
-            ':r' => \oauth\mcpResource(), ':exp' => date('Y-m-d H:i:s', strtotime('+1 hour')), ':now' => date('Y-m-d H:i:s'),
-        ]);
-        Keyring::clear();
+        $first = \store\prepare('SELECT created_at FROM key_migrations WHERE email = :e');
+        $first->execute([':e' => self::EMAIL]);
+        $created = $first->fetchColumn();
 
-        self::assertSame(1, \userkey\processQueue()['waitingForMcp']);
-        self::assertSame('pending', \userkey\status(self::EMAIL));
+        \userkey\unlock(self::EMAIL, $this->userKey, self::UID);
+
+        $rows = \store\prepare('SELECT created_at FROM key_migrations WHERE email = :e');
+        $rows->execute([':e' => self::EMAIL]);
+        self::assertSame([$created], $rows->fetchAll(\PDO::FETCH_COLUMN), 'jeden wpis, nie nadpisywany przy każdym żądaniu');
     }
 
     public function testForgetRemovesKeyAndQueue(): void
