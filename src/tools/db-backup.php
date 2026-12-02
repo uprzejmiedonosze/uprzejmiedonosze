@@ -58,6 +58,10 @@ $client = new S3(
     \BACKUP_B2_SECRET,
     \B2_ENDPOINT,
     \B2_REGION,
+    // B2 answers single parts with 500/503 "try again later"; one part that
+    // runs out of retries throws away the whole ~2 GB upload, so retry harder
+    // than the default (nobody is waiting for this job).
+    ['retries' => ['mode' => 'adaptive', 'max_attempts' => 10]],
 );
 
 $date = date('Y-m-d');
@@ -175,17 +179,20 @@ function backupDb(
             return true;
         }
 
+        // Pauses between whole-upload attempts, long enough for a B2 incident to pass.
+        $delays = [120, 600];
+        $attempts = count($delays) + 1;
         $ok = false;
-        for ($attempt = 1; $attempt <= 3 && !$ok; $attempt++) {
-            $ok = $client->uploadMultipartPrivate($agePath, $b2Key);
-            if (!$ok && $attempt < 3) {
-                $backoff = $attempt * 5;
-                echo "  Upload failed (attempt $attempt/3): " . $client->getLastError() . " — retrying in {$backoff}s\n";
-                \usleep($backoff * 1000000);
+        for ($attempt = 1; $attempt <= $attempts && !$ok; $attempt++) {
+            $ok = $client->uploadMultipartPrivate($agePath, $b2Key, logAsError: $attempt === $attempts);
+            if (!$ok && $attempt < $attempts) {
+                $backoff = $delays[$attempt - 1];
+                echo "  Upload failed (attempt $attempt/$attempts): " . $client->getLastError() . " — retrying in {$backoff}s\n";
+                sleep($backoff);
             }
         }
         if (!$ok) {
-            throw new \RuntimeException("B2 upload failed for $b2Key after 3 attempts: " . $client->getLastError());
+            throw new \RuntimeException("B2 upload failed for $b2Key after $attempts attempts: " . $client->getLastError());
         }
 
         echo "  Uploaded: $b2Key (" . number_format($finalSize) . " bytes)\n";

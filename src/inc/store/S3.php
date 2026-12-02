@@ -126,11 +126,15 @@ class S3 {
      * Uploads a local file without ACL via the SDK's upload() helper, which
      * transparently switches to a multipart upload for large files (B2 single
      * PUT is limited to ~5 GB). Use for big backups.
+     *
+     * Pass $logAsError = false when the caller will try again: the failure is
+     * then logged as INFO, so a retried upload doesn't trigger error alerts.
      */
     public function uploadMultipartPrivate(
         string $localPath,
         string $key,
         int $partSize = self::BACKUP_PART_SIZE,
+        bool $logAsError = true,
     ): bool {
         $this->lastError = null;
         try {
@@ -142,7 +146,12 @@ class S3 {
             return true;
         } catch (\Throwable $e) {
             $this->lastError = get_class($e) . ': ' . $e->getMessage();
-            log_error("B2 multipart upload failed for '{$this->bucket}/$key': " . $this->lastError, $e);
+            $message = "B2 multipart upload failed for '{$this->bucket}/$key': " . $this->lastError;
+            if ($logAsError) {
+                log_error($message, $e);
+            } else {
+                log_info($message, true);
+            }
             $this->abortFailedMultipart($key, $e);
             return false;
         }
@@ -167,9 +176,12 @@ class S3 {
                 'Key'      => $key,
                 'UploadId' => $id['UploadId'],
             ]);
-            log_info('Aborted failed B2 multipart upload ' . $id['UploadId'] . ' for ' . $key);
-        } catch (\Throwable $ignore) {
-            // best-effort cleanup; B2 eventually prunes orphaned uploads
+            log_info('Aborted failed B2 multipart upload ' . $id['UploadId'] . ' for ' . $key, true);
+        } catch (\Throwable $abortError) {
+            // Best-effort cleanup. The orphaned parts stay (and are billed)
+            // unless a bucket lifecycle rule cancels unfinished large files.
+            log_error('Could not abort B2 multipart upload ' . $id['UploadId'] . ' for ' . $key
+                . ': ' . $abortError->getMessage(), $abortError);
         }
     }
 
