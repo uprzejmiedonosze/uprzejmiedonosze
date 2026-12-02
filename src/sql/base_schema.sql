@@ -52,3 +52,16 @@ CREATE TABLE IF NOT EXISTS subscriptions (
     expires_at  INTEGER,                     -- unix ts końca opłaconego okresu (z okresem karencji)
     checked_at  INTEGER NOT NULL DEFAULT 0   -- unix ts ostatniego odpytania RevenueCat
 );
+
+-- W1: klucze użytkowników i kolejka migracji (src/inc/UserKeys.php)
+CREATE TABLE IF NOT EXISTS user_keys (
+    email       TEXT PRIMARY KEY,
+    wrapped_dek TEXT NOT NULL,   -- v2.(nonce‖AEAD(DEK)) kluczem K_u, AAD "dek:{email}"
+    created_at  TEXT NOT NULL,
+    migrated_at TEXT             -- NULL = konto może mieć jeszcze rekordy v1
+);
+CREATE TABLE IF NOT EXISTS key_migrations (
+    email      TEXT PRIMARY KEY,
+    payload    TEXT NOT NULL,    -- {uid, dek} owinięte MIGRATION_KEY, AAD "migration:{email}"; kasowane po migracji
+    created_at TEXT NOT NULL
+);

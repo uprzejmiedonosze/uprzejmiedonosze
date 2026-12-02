@@ -148,6 +148,7 @@ class StaticPagesHandler extends AbstractHandler {
         unset($_SESSION['token']);
         unset($_SESSION['user_id']);
         unset($_SESSION['user_email']);
+        $response = $response->withAddedHeader('Set-Cookie', \userkey\cookieHeader(null));
         return AbstractHandler::renderHtml($request, $response, 'login', [
             'config' => [
                 'logout' => true

@@ -68,6 +68,8 @@ $app->addRoutingMiddleware();
 $twig = initSlimTwig();
 
 $app->add(TwigMiddleware::create($app, $twig));
+// klucz danych użytkownika z ciasteczka (W1) – przed handlerami, wewnątrz obsługi błędów
+$app->add(new UserKeyMiddleware());
 
 $errorMiddleware = $app->addErrorMiddleware(true, true, !isProd());
 $errorHandler = $errorMiddleware->getDefaultErrorHandler();
@@ -101,6 +103,12 @@ $app->post('/webhooks/revenuecat', WebhooksHandler::class . ':revenuecat')
 
 $app->post('/api/verify-token', SessionApiHandler::class . ':verifyToken')
     ->add(new AuthMiddleware())
+    ->add(new JsonMiddleware())
+    ->add(new JsonBodyParser());
+
+// W1: przepisanie danych konta na klucz z Firestore („Zaszyfruj teraz” na /app/account)
+$app->post('/api/key/migrate', SessionApiHandler::class . ':migrateKey')
+    ->add(new LoggedInMiddleware())
     ->add(new JsonMiddleware())
     ->add(new JsonBodyParser());
 

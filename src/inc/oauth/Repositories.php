@@ -40,6 +40,44 @@ function mcpResource(): string {
 }
 
 /**
+ * W1: DEK konta dla połączenia MCP. Kod autoryzacji, token dostępowy i identyfikator tokenu odświeżania zna tylko
+ * klient (baza trzyma ich skróty), więc DEK owinięty kluczem z tego sekretu otwiera się wyłącznie z żądaniem klienta.
+ * Przy wymianie kodu i odświeżaniu league woła is*Revoked() przed persistNew*(): DEK przechodzi między nimi tu.
+ */
+final class PendingDek {
+    public static ?string $dek = null;
+}
+
+function wrapDek(?string $dek, string $secret, string $kind): ?string {
+    return $dek ? \crypto\encodeV2($dek, \crypto\keyFromSecret($secret, "mcp-$kind"), "mcp:$kind") : null;
+}
+
+function unwrapDek(?string $wrapped, string $secret, string $kind): ?string {
+    if (!$wrapped) {
+        return null;
+    }
+    try {
+        return \crypto\decodeV2($wrapped, \crypto\keyFromSecret($secret, "mcp-$kind"), "mcp:$kind");
+    } catch (\crypto\DecodingException) {
+        return null;
+    }
+}
+
+/** Żywe tokeny MCP konta sprzed W1 (bez DEK) – po migracji konta przestałyby działać. */
+function hasLegacyTokens(string $email): bool {
+    $stmt = \store\prepare(
+        'SELECT 1 FROM oauth_access_tokens
+          WHERE user_email = :e AND revoked = 0 AND wrapped_dek IS NULL AND expires_at > :now
+         UNION ALL
+         SELECT 1 FROM oauth_refresh_tokens r JOIN oauth_users u ON u.user_id = r.user_id
+          WHERE u.user_email = :e AND r.revoked = 0 AND r.wrapped_dek IS NULL AND r.expires_at > :now
+         LIMIT 1'
+    );
+    $stmt->execute([':e' => $email, ':now' => date('Y-m-d H:i:s')]);
+    return (bool) $stmt->fetchColumn();
+}
+
+/**
  * Recover the identifier of a league-issued refresh token, for /oauth/revoke.
  * Unlike access tokens, refresh tokens aren't opaque: league encrypts a JSON
  * payload (see BearerTokenResponse) with OAUTH_ENCRYPTION_KEY. A token that
@@ -69,12 +107,12 @@ function emailForUid(?string $uid): ?string {
 
 /**
  * Validate an opaque MCP access token for the resource server. Returns
- * [uid, email, scopes] for a live token bound to the MCP resource, else null
+ * [uid, email, scopes, dek] for a live token bound to the MCP resource, else null
  * (the caller then falls back to the Firebase-bearer path).
  */
 function validateAccessToken(string $token): ?array {
     $stmt = \store\prepare(
-        'SELECT user_id, user_email, scopes, resource, revoked, expires_at
+        'SELECT user_id, user_email, scopes, resource, revoked, expires_at, wrapped_dek
          FROM oauth_access_tokens WHERE token_hash = :h'
     );
     $stmt->execute([':h' => tokenHash($token)]);
@@ -92,6 +130,7 @@ function validateAccessToken(string $token): ?array {
         'uid' => $row['user_id'],
         'email' => $row['user_email'],
         'scopes' => array_values(array_filter(explode(' ', (string) $row['scopes']))),
+        'dek' => unwrapDek($row['wrapped_dek'], $token, 'access'),
     ];
 }
 
@@ -214,8 +253,8 @@ class AccessTokenRepository implements AccessTokenRepositoryInterface {
         ));
         $stmt = \store\prepare(
             'INSERT INTO oauth_access_tokens
-                (token_hash, client_id, user_id, user_email, scopes, resource, revoked, expires_at, created_at)
-             VALUES (:h, :c, :u, :e, :s, :r, 0, :exp, :now)'
+                (token_hash, client_id, user_id, user_email, scopes, resource, revoked, expires_at, created_at, wrapped_dek)
+             VALUES (:h, :c, :u, :e, :s, :r, 0, :exp, :now, :w)'
         );
         $stmt->execute([
             ':h' => tokenHash($accessTokenEntity->getIdentifier()),
@@ -226,6 +265,7 @@ class AccessTokenRepository implements AccessTokenRepositoryInterface {
             ':r' => mcpResource(),
             ':exp' => $accessTokenEntity->getExpiryDateTime()->format('Y-m-d H:i:s'),
             ':now' => date('Y-m-d H:i:s'),
+            ':w' => wrapDek(PendingDek::$dek, $accessTokenEntity->getIdentifier(), 'access'),
         ]);
     }
 
@@ -250,26 +290,35 @@ class AuthCodeRepository implements AuthCodeRepositoryInterface {
         return new AuthCodeEntity();
     }
 
+    /** W trakcie zgody użytkownika (sesja web z kluczem): DEK konta owinięty kodem, id kodu tylko jako skrót. */
     public function persistNewAuthCode(AuthCodeEntityInterface $authCodeEntity): void {
+        $code = $authCodeEntity->getIdentifier();
+        $dek = \userkey\Keyring::get(emailForUid($authCodeEntity->getUserIdentifier()));
         $stmt = \store\prepare(
-            'INSERT INTO oauth_auth_codes (id, revoked, expires_at) VALUES (:id, 0, :exp)'
+            'INSERT INTO oauth_auth_codes (id, revoked, expires_at, wrapped_dek) VALUES (:id, 0, :exp, :w)'
         );
         $stmt->execute([
-            ':id' => $authCodeEntity->getIdentifier(),
+            ':id' => tokenHash($code),
             ':exp' => $authCodeEntity->getExpiryDateTime()->format('Y-m-d H:i:s'),
+            ':w' => wrapDek($dek, $code, 'code'),
         ]);
     }
 
     public function revokeAuthCode(string $codeId): void {
-        $stmt = \store\prepare('UPDATE oauth_auth_codes SET revoked = 1 WHERE id = :id');
-        $stmt->execute([':id' => $codeId]);
+        $stmt = \store\prepare('UPDATE oauth_auth_codes SET revoked = 1 WHERE id IN (:h, :id)');
+        $stmt->execute([':h' => tokenHash($codeId), ':id' => $codeId]);
     }
 
+    /** Wołane przy wymianie kodu na token: odwija DEK dla persistNewAccessToken/RefreshToken. */
     public function isAuthCodeRevoked(string $codeId): bool {
-        $stmt = \store\prepare('SELECT revoked FROM oauth_auth_codes WHERE id = :id');
-        $stmt->execute([':id' => $codeId]);
+        $stmt = \store\prepare('SELECT revoked, wrapped_dek FROM oauth_auth_codes WHERE id IN (:h, :id)');
+        $stmt->execute([':h' => tokenHash($codeId), ':id' => $codeId]); // :id – kody sprzed W1
         $row = $stmt->fetch(\PDO::FETCH_ASSOC);
-        return !$row || (int) $row['revoked'] === 1;
+        if (!$row || (int) $row['revoked'] === 1) {
+            return true;
+        }
+        PendingDek::$dek = unwrapDek($row['wrapped_dek'], $codeId, 'code');
+        return false;
     }
 }
 
@@ -280,28 +329,35 @@ class RefreshTokenRepository implements RefreshTokenRepositoryInterface {
 
     public function persistNewRefreshToken(RefreshTokenEntityInterface $refreshTokenEntity): void {
         $accessToken = $refreshTokenEntity->getAccessToken();
+        $id = $refreshTokenEntity->getIdentifier();
         $stmt = \store\prepare(
-            'INSERT INTO oauth_refresh_tokens (id, access_token_id, client_id, user_id, revoked, expires_at)
-             VALUES (:id, :atid, :c, :u, 0, :exp)'
+            'INSERT INTO oauth_refresh_tokens (id, access_token_id, client_id, user_id, revoked, expires_at, wrapped_dek)
+             VALUES (:id, :atid, :c, :u, 0, :exp, :w)'
         );
         $stmt->execute([
-            ':id' => $refreshTokenEntity->getIdentifier(),
-            ':atid' => $accessToken->getIdentifier(),
+            ':id' => tokenHash($id),
+            ':atid' => tokenHash($accessToken->getIdentifier()),
             ':c' => $accessToken->getClient()->getIdentifier(),
             ':u' => $accessToken->getUserIdentifier(),
             ':exp' => $refreshTokenEntity->getExpiryDateTime()->format('Y-m-d H:i:s'),
+            ':w' => wrapDek(PendingDek::$dek, $id, 'refresh'),
         ]);
     }
 
     public function revokeRefreshToken(string $tokenId): void {
-        $stmt = \store\prepare('UPDATE oauth_refresh_tokens SET revoked = 1 WHERE id = :id');
-        $stmt->execute([':id' => $tokenId]);
+        $stmt = \store\prepare('UPDATE oauth_refresh_tokens SET revoked = 1 WHERE id IN (:h, :id)');
+        $stmt->execute([':h' => tokenHash($tokenId), ':id' => $tokenId]);
     }
 
+    /** Wołane przy odświeżaniu: odwija DEK dla nowej pary tokenów. */
     public function isRefreshTokenRevoked(string $tokenId): bool {
-        $stmt = \store\prepare('SELECT revoked FROM oauth_refresh_tokens WHERE id = :id');
-        $stmt->execute([':id' => $tokenId]);
+        $stmt = \store\prepare('SELECT revoked, wrapped_dek FROM oauth_refresh_tokens WHERE id IN (:h, :id)');
+        $stmt->execute([':h' => tokenHash($tokenId), ':id' => $tokenId]); // :id – tokeny sprzed W1
         $row = $stmt->fetch(\PDO::FETCH_ASSOC);
-        return !$row || (int) $row['revoked'] === 1;
+        if (!$row || (int) $row['revoked'] === 1) {
+            return true;
+        }
+        PendingDek::$dek = unwrapDek($row['wrapped_dek'], $tokenId, 'refresh');
+        return false;
     }
 }

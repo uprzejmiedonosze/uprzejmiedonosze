@@ -36,6 +36,12 @@ function save(User $user, bool $dontDecode=false): void {
     \store\set(TABLE, $user->getEmail(), $user->encode());
 }
 
+/** Klucz odblokowany po wczytaniu pliku (middleware) – następne current() wczyta użytkownika od nowa. */
+function resetCurrent(): void {
+    global $currentUser;
+    $currentUser = null;
+}
+
 // getCurrentUser
 function current(): User{
     global $currentUser;

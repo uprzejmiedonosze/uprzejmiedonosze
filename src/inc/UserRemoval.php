@@ -75,6 +75,7 @@ function removeUser($email, $dryRun=true){
         \cache\delete(\cache\Type::UserStats, $email);
         \chat\removeAllForEmail($email); // rozmowa z asystentem AI i powiadomienia
         \subscription\remove($email);
+        \userkey\forget($email); // klucz danych (W1) i ewentualny wpis kolejki migracji
     }
 
     __log("Anonimizuję autora zmian w wiki");

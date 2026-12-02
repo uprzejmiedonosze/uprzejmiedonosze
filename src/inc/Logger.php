@@ -183,3 +183,16 @@ function log_error(string|object|array|null $msg, ?\Throwable $e = null): void {
     $trace = trimAbsolutePaths(removeVendor(($e ?? new Exception())->getTraceAsString()));
     _log_write(LOG_ERR, 'ERROR', $msg, $trace);
 }
+
+/** Usuwa z żądania w zdarzeniu Sentry klucz użytkownika (X-UD-Key, ciasteczko z K_u). */
+function scrubUserKey(\Sentry\Event $event): \Sentry\Event {
+    $request = $event->getRequest();
+    foreach ($request['headers'] ?? [] as $name => $_) {
+        if (in_array(strtolower($name), ['x-ud-key', 'cookie'], true)) {
+            unset($request['headers'][$name]);
+        }
+    }
+    unset($request['cookies']);
+    $event->setRequest($request);
+    return $event;
+}

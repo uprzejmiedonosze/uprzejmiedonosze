@@ -26,6 +26,9 @@ class McpAuthMiddleware implements MiddlewareInterface {
         // Opaque OAuth token — validated by hashed DB lookup.
         $oauth = \oauth\validateAccessToken($token);
         if ($oauth !== null) {
+            if ($oauth['dek'] !== null && $oauth['email']) {
+                \userkey\Keyring::set($oauth['email'], $oauth['dek']); // W1: DEK z tokenu, tylko na to żądanie
+            }
             $request = $request
                 ->withAttribute('firebaseUser', [
                     'user_id' => $oauth['uid'],

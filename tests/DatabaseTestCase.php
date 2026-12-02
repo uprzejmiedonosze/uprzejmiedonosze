@@ -23,6 +23,7 @@ abstract class DatabaseTestCase extends TestCase
     {
         parent::setUp();
         $_SESSION = [];
+        \userkey\Keyring::clear();
         \store\store()->beginTransaction();
     }
 
@@ -33,6 +34,8 @@ abstract class DatabaseTestCase extends TestCase
             $db->rollBack();
         }
         $_SESSION = [];
+        \userkey\Keyring::clear();
+        \user\resetCurrent();
         parent::tearDown();
     }
 }
