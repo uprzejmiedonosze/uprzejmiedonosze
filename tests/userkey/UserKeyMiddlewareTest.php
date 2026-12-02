@@ -96,8 +96,12 @@ class UserKeyMiddlewareTest extends DatabaseTestCase
 
     public function testWrongKeyIsRejected(): void
     {
-        $this->expectException(\userkey\InvalidKeyException::class);
-        (new \TokenSessionMiddleware())->process($this->restRequest(['X-UD-Key' => $this->b64(random_bytes(32))]), $this->handler());
+        $handler = $this->handler();
+        $response = (new \TokenSessionMiddleware())->process($this->restRequest(['X-UD-Key' => $this->b64(random_bytes(32))]), $handler);
+        self::assertSame(403, $response->getStatusCode());
+        self::assertTrue(json_decode((string) $response->getBody(), true)['keyRequired']);
+        self::assertFalse($handler->called);
+        self::assertNull(\userkey\Keyring::get(self::EMAIL));
     }
 
     public function testLegacyMcpConnectionMustReconnect(): void

@@ -52,7 +52,11 @@ class TokenSessionMiddleware implements MiddlewareInterface {
         $presented = $request->hasHeader(\userkey\HEADER);
         $key = \userkey\keyFromClient($request->getHeaderLine(\userkey\HEADER) ?: null);
         if ($key) {
-            \userkey\unlock($email, $key); // zły klucz → InvalidKeyException (403)
+            try {
+                \userkey\unlock($email, $key);
+            } catch (\userkey\InvalidKeyException $e) {
+                return self::error(403, $e->getMessage(), ['keyRequired' => true]); // appka pobierze klucz od nowa
+            }
             \user\resetCurrent();
             return null;
         }
