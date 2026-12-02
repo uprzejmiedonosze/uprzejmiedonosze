@@ -24,7 +24,7 @@ function sendWarning(bool $dryRun) {
     print("\n[sendWarning] kandydatów: " . count($candidates));
 
     foreach ($candidates as $user) {
-        print("\nsendWarning " . $user->getEmail());
+        print("\nsendWarning " . \logUserId($user->getEmail()));
         __sendWarning($user, $dryRun);
     }
 }
@@ -34,7 +34,7 @@ function send2ndWarning(bool $dryRun) {
     print("\n[send2ndWarning] kandydatów: " . count($candidates));
 
     foreach ($candidates as $user) {
-        print("\nsend2ndWarning " . $user->getEmail());
+        print("\nsend2ndWarning " . \logUserId($user->getEmail()));
         __send2ndWarning($user, $dryRun);
     }
 }
@@ -44,7 +44,7 @@ function removeUsers(bool $dryRun) {
     print("\n[removeUsers] kandydatów: " . count($users));
 
     foreach ($users as $user) {
-        print("\nremoveUsers " . $user->getEmail());
+        print("\nremoveUsers " . \logUserId($user->getEmail()));
         __remove($user, $dryRun);
     }
 }
