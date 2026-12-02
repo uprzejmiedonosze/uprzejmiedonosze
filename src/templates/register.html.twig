@@ -112,6 +112,17 @@
     <button type="button" id="passkey-add" class="button" hidden>Dodaj passkey</button>
 </section>
 
+{% if keyStatus == 'pending' %}
+<hr>
+<section id="key-section">
+    <h3>Szyfrowanie danych</h3>
+    <p>Twoje dane osobowe i zgłoszenia możemy zaszyfrować kluczem, który przechowuje tylko Twoje konto Google/Firebase,
+        a nie nasz serwer. Robimy to automatycznie w nocy; możesz to zrobić od razu.</p>
+    <p class="muted">Po zmianie połączenia z aplikacjami AI (MCP) trzeba będzie połączyć ponownie.</p>
+    <button type="button" id="key-migrate" class="button">Zaszyfruj teraz</button>
+</section>
+{% endif %}
+
 {# Na mobile /app nie ma już burgera (tabbar zastępuje nawigację), więc wylogowanie
    mieszka tu. Na desktopie tę akcję niesie sidebar _app-menu — stąd tylko mobile. #}
 <hr class="app-mobile-only">

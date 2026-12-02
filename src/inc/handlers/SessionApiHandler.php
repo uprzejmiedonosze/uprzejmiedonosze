@@ -201,7 +201,25 @@ class SessionApiHandler extends AbstractHandler {
 
         \telemetry\log('user_login');
 
+        // W1: klucz użytkownika z Firestore (web i appka) otwiera DEK konta; web dostaje go też w ciasteczku
+        if (\userkey\enabled()) {
+            $keyB64 = $request->getHeaderLine(\userkey\HEADER) ?: null;
+            $key = \userkey\keyFromClient($keyB64);
+            if ($key) {
+                \userkey\unlock($firebaseUser['user_email'], $key, $firebaseUser['user_id']); // zły klucz → 403
+                if ($keyB64 !== null) {
+                    $response = $response->withAddedHeader('Set-Cookie', \userkey\cookieHeader($keyB64));
+                }
+            }
+            $firebaseUser['keyRequired'] = !$key && \userkey\hasKey($firebaseUser['user_email']);
+        }
+
         return $this->renderJson($response, $firebaseUser);
+    }
+
+    /** Przycisk „Zaszyfruj teraz” na koncie (W1): rekordy v1 → v2 od razu. */
+    public function migrateKey(Request $request, Response $response): Response {
+        return $this->renderJson($response, \userkey\migrateNow($_SESSION['user_email'], $_SESSION['user_id'] ?? null));
     }
 
     public function recydywa(Request $request, Response $response, $args): Response {

@@ -30,7 +30,8 @@ class UserHandler extends AbstractHandler {
             'user' => $user,
             'passkeys' => $user->isRegistered() ? \passkey\forEmail($user->getEmail()) : [],
             'deleteCsrf' => $deleteCsrf,
-            'deleteError' => $this->getParam($params, 'error', '') === 'email'
+            'deleteError' => $this->getParam($params, 'error', '') === 'email',
+            'keyStatus' => $user->isRegistered() ? \userkey\status($user->getEmail()) : 'none',
         ]);
     }
 
@@ -89,6 +90,7 @@ class UserHandler extends AbstractHandler {
         unset($_SESSION['user_email']);
         session_regenerate_id(true);
 
-        return AbstractHandler::redirect('/konto-usuniete.html');
+        return AbstractHandler::redirect('/konto-usuniete.html')
+            ->withAddedHeader('Set-Cookie', \userkey\cookieHeader(null));
     }
 }

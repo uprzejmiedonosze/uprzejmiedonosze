@@ -808,3 +808,27 @@ function confirmationData(Application $application): array {
         ],
     ];
 }
+
+/**
+ * 426 dla appki mobilnej, którą trzeba zaktualizować (ekran „Zaktualizuj” + storeUrl z app.json):
+ * za stary kontrakt (X-UD-Schema < VISION_SCHEMA) albo stara appka bez klucza danych przy koncie z kluczem (W1).
+ */
+function clientUpgradeResponse(\Psr\Http\Message\ServerRequestInterface $request, int $serverSchema): \Psr\Http\Message\ResponseInterface {
+    $cfg = [];
+    try {
+        $cfg = \json\get('app.json');
+    } catch (\Throwable $e) {
+        // bez pliku konfiguracji nadal odrzucamy (komunikat/storeUrl zostaną domyślne)
+    }
+    $platform = mobilePlatform($request->getHeaderLine('X-UD-Client')) ?? 'android';
+    $schema = $request->getHeaderLine('X-UD-Schema');
+    $response = new \Slim\Psr7\Response(426);
+    $response->getBody()->write(json_encode([
+        'error' => $cfg['message'] ?? 'Wymagana aktualizacja aplikacji.',
+        'status' => 426,
+        'schema' => ctype_digit($schema) ? (int)$schema : null,
+        'serverSchema' => $serverSchema,
+        'storeUrl' => $cfg[$platform]['storeUrl'] ?? null,
+    ], JSON_UNESCAPED_UNICODE));
+    return $response->withHeader('Content-Type', 'application/json; charset=UTF-8');
+}

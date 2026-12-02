@@ -2,6 +2,7 @@
 
 require_once(__DIR__ . '/JSONObject.php');
 require_once(__DIR__ . '/../Crypto.php');
+require_once(__DIR__ . '/../UserKeys.php');
 
 use JSONObject;
 use \stdClass as stdClass;
@@ -55,6 +56,26 @@ class User extends \JSONObject{
      * @SuppressWarnings(PHPMD.Superglobals)
      */
     function encode(): string {
+        // wczytany bez klucza (cudzy rekord, cron, dontDecode): zapisujemy dokładnie to, co było
+        if ($this->encrypted ?? false) {
+            return json_encode($this);
+        }
+        $email = $this->data->email ?? '';
+        $dek = \userkey\Keyring::get($email);
+        if ($dek) {
+            $clone = new User(json_encode($this));
+            $clone->encrypted = 'v2';
+            $encode = fn(&$value, string $field) => $value && ($value = \crypto\encodeV2($value, $dek, "user:$email:$field"));
+            foreach (self::ENCRYPTED_DATA as $field) {
+                $encode($clone->data->$field, $field);
+            }
+            $encode($clone->lastLocation, 'lastLocation');
+            return json_encode($clone);
+        }
+        if (\userkey\isMigrated($email)) {
+            throw new \userkey\KeyRequiredException();
+        }
+
         if ($_SESSION['user_id'] == null) {
             log_error("Can't encode user without user_id (" . logUserId($this->data->email ?? null) . ")");
             return json_encode($this);
@@ -72,12 +93,33 @@ class User extends \JSONObject{
         return json_encode($clone);
     }
 
+    /** Pola `data` szyfrowane kluczem użytkownika (plus lastLocation). */
+    private const ENCRYPTED_DATA = ['name', 'msisdn', 'address', 'edelivery'];
+
     /**
      * @SuppressWarnings(PHPMD.Superglobals)
      */
     function decode(): void {
-        if (!($this->encrypted ?? false))
+        $encrypted = $this->encrypted ?? false;
+        if (!$encrypted)
             return;
+
+        if ($encrypted === 'v2') {
+            $email = $this->data->email ?? '';
+            $dek = \userkey\Keyring::get($email) ?? throw new \userkey\KeyRequiredException();
+            $decode = fn($value, string $field) => $value ? \crypto\decodeV2($value, $dek, "user:$email:$field") : $value;
+            $plain = [];
+            foreach (self::ENCRYPTED_DATA as $field) {
+                $plain[$field] = $decode($this->data->$field ?? null, $field);
+            }
+            $lastLocation = $decode($this->lastLocation ?? null, 'lastLocation');
+            foreach ($plain as $field => $value) {
+                if (isset($this->data->$field)) $this->data->$field = $value;
+            }
+            if (isset($this->lastLocation)) $this->lastLocation = $lastLocation;
+            unset($this->encrypted);
+            return;
+        }
 
         if (is_null($_SESSION['user_id']))
             throw new \Exception("User data is encrypted, but no user_id is set");

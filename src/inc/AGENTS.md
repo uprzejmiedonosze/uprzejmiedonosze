@@ -93,7 +93,11 @@ czysta `$_SESSION`). Układ katalogów `tests/` odpowiada obszarom (`API/`, `Dat
   `formatDateTime`, `num($n, $numerals)` (polska odmiana liczebników), `sexify($text, $sex)` (formy rodzajowe), `isIOS/isAndroid`,
   `getCorsOrigin`, `setSentryTag`.
 - `Storage.php` (`\storage\`): `upload`, `download`, `ensure_local`/`release_local`, `exists`, `delete`, `cdnPrefix`.
-- `Crypto.php` (`\crypto\encode/decode`), `FaceBlur.php`, `WipPhotos.php`, `LetterMatcher.php`/`LetterProposal.php`.
+- `Crypto.php` (`\crypto\encode/decode` – v1, klucz z UID; `encodeV2/decodeV2` – XChaCha20-Poly1305), `FaceBlur.php`, `WipPhotos.php`, `LetterMatcher.php`/`LetterProposal.php`.
+- `UserKeys.php` (W1, za `USER_KEYS=1`): DEK konta owinięty kluczem z Firestore; `Keyring` = DEK tylko na czas żądania
+  (nigdy w `$_SESSION`/logach). Klucz wnoszą `UserKeyMiddleware` (web, ciasteczko), `TokenSessionMiddleware` (REST,
+  `X-UD-Key`) i token MCP. Rekord wczytany bez klucza zapisuje się bez zmian (passthrough) – nie odszyfrowuj cudzych
+  danych „na boku”. Plan: `docs/plans/2026-12-02-w1-klucze-uzytkownikow.md`.
 - `AbstractHandler`: `redirect`, `renderHtml`, `renderJson`, `renderPdf`, `renderJpeg`, `renderCsv`, `renderXls`, `renderDoc`, `getParam`.
 
 ## Decyzje do znania

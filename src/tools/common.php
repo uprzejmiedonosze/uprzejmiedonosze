@@ -126,8 +126,8 @@ function upgradeAllUsers($dryRun=true) {
     }
     foreach ($users as $email => $json) {
         if ($interrupt) exit;
-        if (!fakeFirebaseId($email)) {
-            continue;
+        if (isEncryptedV2($json) || !fakeFirebaseId($email)) {
+            continue; // v2: klucz ma tylko użytkownik (W1)
         }
         echo date(DT_FORMAT) . " migrating user $email:\n";  
         $user = new User($json);
@@ -181,9 +181,8 @@ function upgradeAllApps($version, $dryRun=true){
 }
 
 function updateApp(string $json, string $email, string $version, bool $dryRun) {
-    $encoded = json_decode($json);
-    if (!fakeFirebaseId($email)) {
-        return;
+    if (isEncryptedV2($json) || !fakeFirebaseId($email)) {
+        return; // v2: klucz ma tylko użytkownik (W1)
     }
     $app = Application::withJson($json, $email);
 
@@ -232,6 +231,11 @@ function refreshRecydywa() {
         sleep(1);
         \recydywa\set($row[0], Recydywa::withValues($row[1], $row[2]));
     }
+}
+
+/** Rekord zaszyfrowany kluczem użytkownika (W1) – narzędzia admina go nie odczytają ani nie zmienią. */
+function isEncryptedV2(string $json): bool {
+    return (json_decode($json)->encrypted ?? null) === 'v2';
 }
 
 $firebaseDb = null;
