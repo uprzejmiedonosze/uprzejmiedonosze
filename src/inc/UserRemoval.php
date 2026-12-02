@@ -48,11 +48,12 @@ function removeUser($email, $dryRun=true){
         throw new \Exception("No email provided\n");
     }
 
+    $logId = \logUserId($email); // CLI prints bypass Logger, so never print the e-mail itself
     $email = \SQLite3::escapeString($email);
     $user = \user\get($email, dontDecode:true);
     $apps = \user\apps($user, 'allWithDrafts');
 
-    __log("Usuwam wszystkie zgłoszenia użytkownika '$email'");
+    __log("Usuwam wszystkie zgłoszenia użytkownika $logId");
     foreach($apps as $app){
         removeApplication($app, $dryRun);
     }
@@ -110,7 +111,7 @@ function removeApplication($app, $dryRun){
     $added = (isset($app->added))? " dodane {$app->added}": "";
     $number = (isset($app->number))? "{$app->number} ($app->id)": "($app->id)";
     $status = $STATUSES[$app->status]->name;
-    $email = (isset($app->email))? " użytkownika {$app->email}": " użytkownika @anonim";
+    $email = (isset($app->email))? " użytkownika " . \logUserId($app->email): " użytkownika @anonim";
     if ($app->status !== 'draft') {
         __log("Usuwam zgłoszenie numer $number [$status]$email$added");
     }
@@ -236,7 +237,7 @@ function sendRemovalEmail(User $user, string $subject, string $text, bool $dryRu
     $message->getHeaders()->addTextHeader('content-transfer-encoding', 'quoted-printable');
 
     if ($dryRun) {
-        __log("[email] To: {$user->getEmail()} | Subject: $subject\n");
+        __log("[email] To: " . \logUserId($user->getEmail()) . " | Subject: $subject\n");
         return;
     }
 
