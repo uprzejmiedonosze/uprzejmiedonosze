@@ -22,6 +22,10 @@ use Psr\Http\Server\RequestHandlerInterface as RequestHandler;
  *   ->add(new TokenSessionMiddleware())
  *   ->add(new AuthMiddleware());
  *
+ * Klucz danych (W1): appka niesie K_u w nagłówku X-UD-Key, MCP – DEK z tokenu (McpAuthMiddleware już go
+ * odblokował). Konto z kluczem bez klucza w żądaniu: stara appka → 426 (aktualizacja), połączenie MCP sprzed
+ * W1 → 401 (połącz ponownie).
+ *
  * @SuppressWarnings(PHPMD.Superglobals)
  */
 class TokenSessionMiddleware implements MiddlewareInterface {
@@ -33,7 +37,40 @@ class TokenSessionMiddleware implements MiddlewareInterface {
             }
             $_SESSION['user_id'] = $firebaseUser['user_id'] ?? null;
             $_SESSION['user_email'] = $firebaseUser['user_email'] ?? null;
+            $denied = self::unlockKey($request, $_SESSION['user_email']);
+            if ($denied) {
+                return $denied;
+            }
         }
         return $handler->handle($request);
+    }
+
+    private static function unlockKey(Request $request, ?string $email): ?Response {
+        if (!$email || !\userkey\enabled() || \userkey\Keyring::get($email)) {
+            return null;
+        }
+        $presented = $request->hasHeader(\userkey\HEADER);
+        $key = \userkey\keyFromClient($request->getHeaderLine(\userkey\HEADER) ?: null);
+        if ($key) {
+            \userkey\unlock($email, $key); // zły klucz → InvalidKeyException (403)
+            \user\resetCurrent();
+            return null;
+        }
+        if (!\userkey\hasKey($email)) {
+            return null; // konto bez klucza: v1 jak dotąd
+        }
+        if ($request->getAttribute('mcpScopes') !== null) {
+            return self::error(401, 'To połączenie MCP pochodzi sprzed zmiany szyfrowania danych – połącz aplikację z Uprzejmie Donoszę ponownie.');
+        }
+        if (!$presented) {
+            return clientUpgradeResponse($request, \vision\VISION_SCHEMA); // appka sprzed W1
+        }
+        return self::error(403, (new \userkey\InvalidKeyException())->getMessage(), ['keyRequired' => true]);
+    }
+
+    private static function error(int $status, string $message, array $extra = []): Response {
+        $response = new \Slim\Psr7\Response($status);
+        $response->getBody()->write(json_encode(['error' => $message, 'status' => $status] + $extra, JSON_UNESCAPED_UNICODE));
+        return $response->withHeader('Content-Type', 'application/json; charset=UTF-8');
     }
 }

@@ -3,6 +3,7 @@
 require_once(__DIR__ . '/JSONObject.php');
 require_once(__DIR__ . '/../integrations/CityAPI.php');
 require_once(__DIR__ . '/../Crypto.php');
+require_once(__DIR__ . '/../UserKeys.php');
 use \Datetime as Datetime;
 use \Exception as Exception;
 use \JSONObject as JSONObject;
@@ -48,6 +49,16 @@ class Application extends JSONObject implements \JsonSerializable {
      * @SuppressWarnings(PHPMD.Superglobals)
      */
     function encode(): string {
+        // wczytane bez klucza właściciela (cudze zgłoszenie, webhook, cron): zapisujemy dokładnie to, co było
+        if ($this->encrypted ?? false)
+            return json_encode($this);
+
+        $dek = \userkey\Keyring::get($this->email ?? null);
+        if ($dek)
+            return $this->encodeV2($dek);
+        if (\userkey\isMigrated($this->email ?? null))
+            throw new \userkey\KeyRequiredException();
+
         if (!isset($_SESSION['user_id']))
             return json_encode($this);
 
@@ -69,6 +80,22 @@ class Application extends JSONObject implements \JsonSerializable {
         return json_encode($clone);
     }
 
+    /** v2: pola osobowe kluczem danych właściciela (DEK), AAD wiąże szyfrogram ze zgłoszeniem i polem. */
+    private function encodeV2(string $dek): string {
+        $clone = Application::withJson(json_encode($this), $this->email);
+        $clone->encrypted = 'v2';
+        $encode = fn(string $value, string $field) => \crypto\encodeV2($value, $dek, "app:{$clone->id}:$field");
+        $clone->user = $encode(json_encode($clone->user), 'user');
+        $clone->privateComment = $encode($clone->privateComment, 'privateComment');
+        if (isset($clone->sent))
+            $clone->sent = $encode(json_encode($clone->sent), 'sent');
+        if (isset($clone->address))
+            $clone->address = $encode(json_encode($clone->address), 'address');
+        if (isset($clone->userComment))
+            $clone->userComment = $encode($clone->userComment, 'userComment');
+        return json_encode($clone);
+    }
+
     /**
      * @SuppressWarnings(PHPMD.Superglobals)
      */
@@ -76,6 +103,11 @@ class Application extends JSONObject implements \JsonSerializable {
         // not encrypted
         if (!($this->encrypted ?? false))
             return;
+
+        if ($this->encrypted === 'v2') {
+            $this->decodeV2();
+            return;
+        }
 
         // public access, no session
         if (!($_SESSION['user_id'] ?? false)) {
@@ -99,6 +131,33 @@ class Application extends JSONObject implements \JsonSerializable {
         if (isset($this->userComment))
             $this->userComment = $decode($this->userComment);
         
+        unset($this->encrypted);
+    }
+
+    /** Bez klucza właściciela zgłoszenie zostaje zaszyfrowane (jak cudze w v1). */
+    private function decodeV2(): void {
+        $dek = \userkey\Keyring::get($this->email ?? null);
+        if (!$dek)
+            return;
+        $decode = fn(string $value, string $field) => \crypto\decodeV2($value, $dek, "app:{$this->id}:$field");
+        try {
+            $user = $decode($this->user, 'user');
+            $privateComment = $decode($this->privateComment, 'privateComment');
+            $sent = (isset($this->sent) && is_string($this->sent)) ? $decode($this->sent, 'sent') : null;
+            $address = (isset($this->address) && is_string($this->address)) ? $decode($this->address, 'address') : null;
+            $userComment = isset($this->userComment) ? $decode($this->userComment, 'userComment') : null;
+        } catch (\crypto\DecodingException) {
+            log_info("Can't decode application ({$this->id}) with this key");
+            return;
+        }
+        $this->user = new JSONObject($user);
+        $this->privateComment = $privateComment;
+        if ($sent !== null)
+            $this->sent = new JSONObject($sent);
+        if ($address !== null)
+            $this->address = new JSONObject($address);
+        if ($userComment !== null)
+            $this->userComment = $userComment;
         unset($this->encrypted);
     }
 

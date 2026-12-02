@@ -21,6 +21,29 @@ Brak nagłówka albo zły kształt → **400**. Token wygasły, unieważniony, z
 odświeża ID token i ponawia żądanie (appka robi to raz, `authFetch`). **403** oznacza już tylko brak uprawnień przy poprawnym
 tokenie (np. cudze zgłoszenie, konto bez rejestracji/regulaminu).
 
+## Klucz danych użytkownika (`X-UD-Key`, W1)
+
+Dane osobowe konta i zgłoszeń szyfruje klucz danych (DEK), który serwer trzyma tylko owinięty kluczem użytkownika K_u.
+K_u (32 B, base64url bez `=`) leży w Firestore `udKeys/{uid}` (pole `k`); tworzy go klient przy pierwszym logowaniu
+(reguły: `src/firestore.rules`, tylko odczyt właściciela i jednorazowe utworzenie). Appka wysyła go w **każdym** żądaniu
+`/api/rest/*` i w `POST /api/verify-token` jako `X-UD-Key` (pusty nagłówek, gdy klucza nie udało się pobrać).
+Plan i niezmienniki: `docs/plans/2026-12-02-w1-klucze-uzytkownikow.md`. Za flagą `USER_KEYS=1`.
+
+- Konto z kluczem, żądanie **bez** nagłówka (appka sprzed W1) → **426** (jak przy `X-UD-Schema`).
+- Nagłówek pusty albo nieprawidłowy → **403** `{error, keyRequired: true}`; zły klucz (nie otwiera DEK konta) → **403**.
+- `POST /api/verify-token` zwraca dodatkowo `keyRequired: true`, gdy konto ma klucz, a żądanie go nie niosło.
+- Połączenie MCP sprzed W1 (token bez DEK) przy koncie z kluczem → **401** – trzeba połączyć ponownie.
+
+### GET `/api/rest/user/key`
+
+`{status}`: `none` (konto bez klucza), `pending` (część danych jeszcze w starym szyfrowaniu – migracja w nocy albo
+przyciskiem), `migrated`.
+
+### POST `/api/rest/user/key/migrate`
+
+Przepisuje dane konta na klucz od razu (przycisk „Zaszyfruj teraz”). Zwraca `{status, user, apps, skipped, migrated}`;
+`migrated: false` = część zgłoszeń nie dała się odczytać, spróbujemy ponownie w nocy.
+
 ## User endpoints
 
 Requires authorization.

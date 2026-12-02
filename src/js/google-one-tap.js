@@ -1,6 +1,7 @@
 import { initializeApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider, signInWithCredential, connectAuthEmulator } from "firebase/auth";
 
+import { getUserKey } from './lib/userKey';
 import Api from './lib/Api'
 import { getFirebaseConfig, getClientId } from './lib/firebaseConfig'
 
@@ -36,8 +37,12 @@ async function handleCredentialResponse(googleResponse) {
         const credential = GoogleAuthProvider.credential(googleResponse.credential);
         const userCredential = await signInWithCredential(getFirebaseAuth(), credential);
         const accessToken = await userCredential.user.getIdToken();
+        const headers = { "Authorization": `Bearer ${accessToken}` };
+        // W1: klucz użytkownika z Firestore; bez niego sesja ruszy, a serwer odeśle po klucz (login-ok.html)
+        const userKey = await getUserKey(userCredential.user).catch((e) => { console.warn('Klucz użytkownika niedostępny:', e); return null; });
+        if (userKey) headers['X-UD-Key'] = userKey;
         const api = new Api('/api/verify-token');
-        await api.post(null, { "Authorization": `Bearer ${accessToken}` });
+        await api.post(null, headers);
         redirectAfterLogin();
     } catch (error) {
         console.error('Google One Tap sign-in failed', error);

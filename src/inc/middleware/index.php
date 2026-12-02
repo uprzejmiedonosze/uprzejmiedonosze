@@ -13,3 +13,4 @@ require(__DIR__ . '/JsonBodyParser.php');
 require(__DIR__ . '/JsonErrorRenderer.php');
 require(__DIR__ . '/JpegMiddleware.php');
 require(__DIR__ . '/SecureApiMiddleware.php');
+require(__DIR__ . '/UserKeyMiddleware.php');

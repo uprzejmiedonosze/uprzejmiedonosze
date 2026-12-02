@@ -89,25 +89,10 @@ $app->options('/{routes:.+}', function ($request, $response) {
 // z podbitym SCHEMA musi być w sklepach PRZED wdrożeniem backendu z podbitym VISION_SCHEMA.
 // Brak nagłówka (web, MCP, curl) = bez ograniczeń. Platforma (tylko do wyboru storeUrl) z
 // `X-UD-Client: pro/<wersja> (<build>; <ios|android>)`.
-$app->add(function ($request, $handler) use ($app) {
+$app->add(function ($request, $handler) {
     $schema = $request->getHeaderLine('X-UD-Schema');
     if ($schema !== '' && ctype_digit($schema) && (int)$schema < \vision\VISION_SCHEMA && $request->getMethod() !== 'OPTIONS') {
-        $cfg = [];
-        try {
-            $cfg = \json\get('app.json');
-        } catch (\Throwable $e) {
-            // bez pliku konfiguracji nadal odrzucamy (komunikat/storeUrl zostaną domyślne)
-        }
-        $platform = mobilePlatform($request->getHeaderLine('X-UD-Client')) ?? 'android';
-        $response = $app->getResponseFactory()->createResponse(426);
-        $response->getBody()->write(json_encode([
-            'error' => $cfg['message'] ?? 'Wymagana aktualizacja aplikacji.',
-            'status' => 426,
-            'schema' => (int)$schema,
-            'serverSchema' => \vision\VISION_SCHEMA,
-            'storeUrl' => $cfg[$platform]['storeUrl'] ?? null,
-        ], JSON_UNESCAPED_UNICODE));
-        return $response;
+        return clientUpgradeResponse($request, \vision\VISION_SCHEMA);
     }
     return $handler->handle($request);
 });
@@ -119,7 +104,7 @@ $app->add(function ($request, $handler) {
     if ($allowedOrigin) {
         $response = $response
             ->withHeader('Access-Control-Allow-Origin', $allowedOrigin)
-            ->withHeader('Access-Control-Allow-Headers', 'X-Requested-With, Content-Type, Accept, Origin, Authorization, X-UD-Client, X-UD-Schema')
+            ->withHeader('Access-Control-Allow-Headers', 'X-Requested-With, Content-Type, Accept, Origin, Authorization, X-UD-Client, X-UD-Schema, X-UD-Key')
             ->withHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, PATCH')
             ->withHeader('Access-Control-Allow-Credentials', 'true');
     }
@@ -185,6 +170,19 @@ $app->group('/api/rest/user', function (RouteCollectorProxy $group) { // USER
         ->add(new AuthMiddleware());
     
     
+    // W1: stan klucza danych ('none' | 'pending' | 'migrated') i migracja na żądanie (ekran Konto w appce).
+    $group->get('/key', function (Request $request, Response $response) {
+        $response->getBody()->write(json_encode(['status' => \userkey\status($_SESSION['user_email'])]));
+        return $response;
+    })  ->add(new TokenSessionMiddleware())
+        ->add(new AuthMiddleware());
+
+    $group->post('/key/migrate', function (Request $request, Response $response) {
+        $response->getBody()->write(json_encode(\userkey\migrateNow($_SESSION['user_email'], $_SESSION['user_id'] ?? null)));
+        return $response;
+    })  ->add(new TokenSessionMiddleware())
+        ->add(new AuthMiddleware());
+
     // Dashboard (web /app) with texts already localized for the user's sex – see dashboardData().
     $group->get('/dashboard', function (Request $request, Response $response) {
         $response->getBody()->write(json_encode(dashboardData($request->getAttribute('user'), fresh: true)));

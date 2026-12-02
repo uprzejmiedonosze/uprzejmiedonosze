@@ -5,6 +5,7 @@ import * as firebaseui from 'firebaseui';
 import Api from './lib/Api'
 import { getFirebaseConfig, getClientId } from './lib/firebaseConfig'
 import { supported as passkeySupported, conditionalAvailable, loginWithPasskey, isCancelled } from './lib/webauthn'
+import { getUserKey } from './lib/userKey'
 
 const currentScript = document.currentScript;
 addEventListener("load", () => initLogin(currentScript));
@@ -117,23 +118,43 @@ function setError(error) {
     if (footerElement) footerElement.textContent = "błąd logowania";
 }
 
-/** Shared tail of every login method: Firebase ID token -> session -> redirect. */
-async function postIdToken(idToken, signInSuccessUrl) {
+/** Klucz użytkownika z Firestore (W1); bez niego logujemy dalej – serwer powie, czy był potrzebny. */
+async function userKeyFor(user) {
+    try {
+        return await getUserKey(user)
+    } catch (error) {
+        console.warn('Klucz użytkownika niedostępny:', error)
+        return null
+    }
+}
+
+/** Shared tail of every login method: Firebase user -> ID token + user key -> session -> redirect. */
+async function postIdToken(user, signInSuccessUrl) {
+    const idToken = await user.getIdToken()
+    const userKey = await userKeyFor(user)
     const api = new Api('/api/verify-token')
-    await api.post(null, { "Authorization": `Bearer ${idToken}` })
+    const headers = { "Authorization": `Bearer ${idToken}` }
+    if (userKey) headers['X-UD-Key'] = userKey
+    const session = await api.post(null, headers)
+    if (session?.keyRequired) {
+        throw new Error('Nie udało się pobrać klucza szyfrowania Twoich danych. Odśwież stronę albo zaloguj się ponownie.')
+    }
     window.location.replace(decodeURIComponent(signInSuccessUrl))
 }
 
 function finishLogin(signInSuccessUrl) {
-    onAuthStateChanged(getFirebaseAuth(), (user) => {
-        if (!user) return setError('Error: missing user');
-        user.getIdToken().then(async function (accessToken) {
-            try {
-                await postIdToken(accessToken, signInSuccessUrl)
-            } catch(error) {
-                setError(error)
-            }
-        });
+    onAuthStateChanged(getFirebaseAuth(), async (user) => {
+        // login-ok.html służy też do odświeżenia klucza w starej sesji (UserKeyMiddleware) – bez sesji
+        // Firebase w przeglądarce trzeba się zalogować
+        if (!user) {
+            window.location.replace(`/login.html?next=${encodeURIComponent(decodeURIComponent(signInSuccessUrl))}`)
+            return
+        }
+        try {
+            await postIdToken(user, signInSuccessUrl)
+        } catch(error) {
+            setError(error)
+        }
     }, function (error) {
         setError(error);
     });
@@ -142,8 +163,7 @@ function finishLogin(signInSuccessUrl) {
 async function doPasskeyLogin(signInSuccessUrl, { mediation, signal } = {}) {
     const customToken = await loginWithPasskey({ mediation, signal })
     const credential = await signInWithCustomToken(getFirebaseAuth(), customToken)
-    const idToken = await credential.user.getIdToken()
-    await postIdToken(idToken, signInSuccessUrl)
+    await postIdToken(credential.user, signInSuccessUrl)
 }
 
 function initPasskeyLogin(signInSuccessUrl) {
