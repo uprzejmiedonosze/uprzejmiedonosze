@@ -123,18 +123,18 @@ class UserKeysTest extends DatabaseTestCase
     public function testNewAccountIsMigratedAtOnceAccountWithDataIsPending(): void
     {
         \userkey\unlock(self::EMAIL, $this->userKey);
-        self::assertSame('migrated', \userkey\status(self::EMAIL));
+        self::assertTrue(\userkey\isMigrated(self::EMAIL));
 
         $_SESSION['user_id'] = self::UID;
         \user\save($this->newUser(self::OTHER));
         \userkey\unlock(self::OTHER, $this->userKey);
-        self::assertSame('pending', \userkey\status(self::OTHER));
+        self::assertTrue(\userkey\hasKey(self::OTHER));
+        self::assertFalse(\userkey\isMigrated(self::OTHER));
     }
 
     public function testDisabledFlagIgnoresKeys(): void
     {
         putenv('USER_KEYS=0');
-        self::assertSame('none', \userkey\status(self::EMAIL));
         self::assertFalse(\userkey\hasKey(self::EMAIL));
     }
 
@@ -234,18 +234,42 @@ class UserKeysTest extends DatabaseTestCase
         self::assertTrue((json_decode($this->rawRow('users', self::EMAIL))->encrypted ?? null) === true);
     }
 
-    public function testMigrateNowRewritesV1ToV2AndBlocksV1Writes(): void
+    public function testMigrationDecryptsV1AndReencryptsAsV2(): void
     {
         $this->seedV1Account();
-        \userkey\unlock(self::EMAIL, $this->userKey);
-        self::assertSame('pending', \userkey\status(self::EMAIL));
+        $v1User = $this->rawRow('users', self::EMAIL);
+        $v1App = $this->rawRow('applications', 'w1-v1-app');
+        foreach ([$v1User, $v1App] as $raw) { // przed migracją też nie ma jawnych danych, jest szyfrogram z UID-u
+            self::assertStringNotContainsString('Rynek', $raw);
+            self::assertStringNotContainsString('v2.', $raw);
+        }
+        $dek = \userkey\unlock(self::EMAIL, $this->userKey);
+        self::assertFalse(\userkey\isMigrated(self::EMAIL));
 
-        $result = \userkey\migrateNow(self::EMAIL, self::UID);
+        $result = \userkey\migrateUser(self::EMAIL, self::UID, $dek);
 
-        self::assertSame(['status' => 'migrated', 'user' => 1, 'apps' => 1, 'skipped' => 0, 'migrated' => true], $result);
-        self::assertStringContainsString('"encrypted":"v2"', $this->rawRow('users', self::EMAIL));
-        self::assertStringContainsString('"encrypted":"v2"', $this->rawRow('applications', 'w1-v1-app'));
+        self::assertSame(['user' => 1, 'apps' => 1, 'skipped' => 0, 'migrated' => true], $result);
         self::assertSame(self::UID, $_SESSION['user_id'], 'sesja przywrócona');
+        foreach ([$this->rawRow('users', self::EMAIL), $this->rawRow('applications', 'w1-v1-app')] as $raw) {
+            self::assertStringContainsString('"encrypted":"v2"', $raw);
+            self::assertStringNotContainsString('Rynek', $raw);
+        }
+
+        // sam klucz użytkownika, bez UID-u, otwiera te same dane
+        Keyring::clear();
+        $_SESSION['user_id'] = null;
+        \userkey\unlock(self::EMAIL, $this->userKey);
+        self::assertSame('Rynek 1, Kraków', (new User($this->rawRow('users', self::EMAIL)))->data->address);
+        $app = \app\get('w1-v1-app');
+        self::assertSame('Auto na przejściu', $app->userComment);
+        self::assertSame('notatka', $app->privateComment);
+        self::assertSame('ul. Długa 5, Kraków', $app->address->address);
+    }
+
+    public function testMigratedAccountRejectsV1Writes(): void
+    {
+        $this->seedV1Account();
+        \userkey\migrateUser(self::EMAIL, self::UID, \userkey\unlock(self::EMAIL, $this->userKey));
 
         $_SESSION['user_id'] = 'uid-not-relevant';
         $this->expectException(\userkey\KeyRequiredException::class);
@@ -265,7 +289,7 @@ class UserKeysTest extends DatabaseTestCase
         $totals = \userkey\processQueue();
 
         self::assertSame(1, $totals['users']);
-        self::assertSame('migrated', \userkey\status(self::EMAIL));
+        self::assertTrue(\userkey\isMigrated(self::EMAIL));
         $left = \store\prepare('SELECT count(*) FROM key_migrations WHERE email = :e');
         $left->execute([':e' => self::EMAIL]);
         self::assertSame(0, (int) $left->fetchColumn(), 'para (UID, DEK) skasowana po migracji');
@@ -286,7 +310,7 @@ class UserKeysTest extends DatabaseTestCase
         $totals = \userkey\processQueue();
 
         self::assertSame(1, $totals['skipped']);
-        self::assertSame('pending', \userkey\status(self::EMAIL), 'konto czeka na kolejne logowanie albo przycisk');
+        self::assertFalse(\userkey\isMigrated(self::EMAIL), 'konto czeka na kolejne logowanie');
         self::assertFalse(\userkey\isQueued(self::EMAIL), 'para (UID, DEK) nie zostaje pod MIGRATION_KEY');
     }
 

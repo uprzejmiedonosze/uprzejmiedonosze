@@ -79,14 +79,6 @@ function isMigrated(?string $email): bool {
     return !empty(row($email)['migrated_at'] ?? null);
 }
 
-/** 'none' (brak klucza), 'pending' (są jeszcze rekordy v1) albo 'migrated'. */
-function status(string $email): string {
-    if (!enabled() || !($row = row($email))) {
-        return 'none';
-    }
-    return $row['migrated_at'] ? 'migrated' : 'pending';
-}
-
 /**
  * Otwiera DEK konta kluczem K_u i wkłada go do Keyring. Gdy konto nie ma jeszcze klucza, tworzy DEK (jeden na
  * konto: INSERT OR IGNORE + ponowny odczyt, więc równoległe logowania dostaną ten sam). Zły K_u to błąd 403 –
@@ -131,7 +123,7 @@ function migrationKey(): ?string {
     return ($key !== false && strlen($key) === \crypto\KEY_BYTES) ? $key : null;
 }
 
-/** Para (UID, DEK) dla nocnej migracji, owinięta MIGRATION_KEY. Bez klucza w env – tylko migracja przyciskiem. */
+/** Para (UID, DEK) dla nocnej migracji, owinięta MIGRATION_KEY. Bez klucza w env konto zostaje na v1 (tools/migrate-keys.php to zgłasza). */
 function enqueueMigration(string $email, string $uid, #[\SensitiveParameter] string $dek): void {
     $key = migrationKey();
     if (!$key) {
@@ -197,19 +189,18 @@ function migrateUser(string $email, string $uid, #[\SensitiveParameter] string $
 
 /**
  * Nocna migracja kont z kolejki. Wpis jest kasowany po każdej próbie, także nieudanej: para (UID, DEK) nie może
- * leżeć pod MIGRATION_KEY dłużej niż do najbliższej nocy. Konto, które nie dało się w pełni przepisać, zostaje
- * „pending” – wraca do kolejki przy kolejnym logowaniu, a użytkownik ma przycisk.
+ * leżeć pod MIGRATION_KEY dłużej niż do najbliższej nocy (dlatego bez limitu kont na noc). Konto, którego nie dało
+ * się w pełni przepisać, wraca do kolejki przy kolejnym żądaniu z kluczem.
  *
  * @return array<string,int> liczniki do logu
  */
-function processQueue(int $limit = 500): array {
+function processQueue(): array {
     $key = migrationKey();
     $totals = ['users' => 0, 'apps' => 0, 'skipped' => 0, 'failed' => 0];
     if (!$key) {
         return $totals;
     }
-    $rows = \store\prepare('SELECT email, payload FROM ' . MIGRATIONS . ' ORDER BY created_at LIMIT :l');
-    $rows->bindValue(':l', $limit, \PDO::PARAM_INT);
+    $rows = \store\prepare('SELECT email, payload FROM ' . MIGRATIONS . ' ORDER BY created_at');
     $rows->execute();
     foreach ($rows->fetchAll(\PDO::FETCH_ASSOC) as $row) {
         $email = $row['email'];
@@ -255,19 +246,4 @@ function cookieHeader(#[\SensitiveParameter] ?string $userKeyB64): string {
     $ttl = $userKeyB64 === null ? 0 : SESSION_TTL_LOGGED_IN;
     return sprintf('%s=%s; Path=/; Max-Age=%d; HttpOnly; SameSite=Lax%s',
         cookieName(), $value, $ttl, \isDev() ? '' : '; Secure');
-}
-
-/**
- * Migracja na żądanie użytkownika (przycisk na koncie, web i appka): UID z bieżącego logowania, DEK z klucza
- * w tym żądaniu – bez kopii owiniętej MIGRATION_KEY.
- *
- * @return array{status:string, user:int, apps:int, skipped:int, migrated:bool}
- */
-function migrateNow(string $email, ?string $uid): array {
-    $dek = Keyring::get($email) ?? throw new KeyRequiredException();
-    if (!$uid) {
-        throw new KeyRequiredException();
-    }
-    $stats = migrateUser($email, $uid, $dek);
-    return ['status' => status($email)] + $stats;
 }

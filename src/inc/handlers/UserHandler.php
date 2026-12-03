@@ -31,7 +31,6 @@ class UserHandler extends AbstractHandler {
             'passkeys' => $user->isRegistered() ? \passkey\forEmail($user->getEmail()) : [],
             'deleteCsrf' => $deleteCsrf,
             'deleteError' => $this->getParam($params, 'error', '') === 'email',
-            'keyStatus' => $user->isRegistered() ? \userkey\status($user->getEmail()) : 'none',
         ]);
     }
 

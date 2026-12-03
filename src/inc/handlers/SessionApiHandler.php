@@ -217,11 +217,6 @@ class SessionApiHandler extends AbstractHandler {
         return $this->renderJson($response, $firebaseUser);
     }
 
-    /** Przycisk „Zaszyfruj teraz” na koncie (W1): rekordy v1 → v2 od razu. */
-    public function migrateKey(Request $request, Response $response): Response {
-        return $this->renderJson($response, \userkey\migrateNow($_SESSION['user_email'], $_SESSION['user_id'] ?? null));
-    }
-
     public function recydywa(Request $request, Response $response, $args): Response {
         $appId = $args['appId'];
         $application = \app\get($appId);
