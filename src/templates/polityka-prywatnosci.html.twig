@@ -71,10 +71,17 @@
     <p>Dane oznaczone ikoną <span class="encrypted"></span> są szyfrowane unikalnym kluczem
     kluczem dla każdego użytkownika. Nawet w przypadku przełamania zabezpieczeń serwera Uprzejmie
     Donoszę, włamywacz nie będzie miał możliwości odczytania tych informacji.</p>
+{% if userKeys %}
+    {% if source('_bug-bounty.txt', ignore_missing = true) %}
+    <p>Upubliczniłem swoje dane kontaktowe zaszyfrowane tym algorytmem i
+    <a href="/bezpieczenstwo.html#bug-bounty">oferuję nagrodę</a> dla pierwszej osoby, która przełamie ten szyfr.</p>
+    {% endif %}
+{% else %}
     <p>Upubliczniłem swoje dane kontaktowe zaszyfrowane tym algorytmem i 
     <a href="https://www.facebook.com/uprzejmiedonosze.net/posts/pfbid0BzQYBqEbvdmfymu1ZAWPXKbuYTD1Wqbpi1SgX4JnCC7neFKv5DqeEKrtE9DAk8Wxl"
         target="_blank" rel="external">oferuję nagrodę</a> dla
     pierwszej osoby, która przełamie ten szyfr.</p>
+{% endif %}
 <ol>
     <li>Dane związane z kontem Użytkownika wypełniane samodzielnie przez
     Użytkownika:</li>

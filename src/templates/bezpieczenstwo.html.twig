@@ -15,6 +15,65 @@
 
 <h2>Bezpieczeństwo danych w serwisie Uprzejmie Donoszę</h2>
 
+{% if userKeys %}
+<p>Od stycznia 2025 szyfruję dane użytkowników oraz zgłoszeń. W grudniu 2026 przeniosłem klucze do tych danych
+poza serwer Uprzejmie Donoszę. Oto 4 rzeczy, które musisz wiedzieć o bezpieczeństwie swoich danych.</p>
+
+<h3>1. Klucz do twoich danych nie leży na moim serwerze</h3>
+
+<p>Twoje dane są zamknięte w sejfie, a serwer przechowuje sam sejf, bez klucza:</p>
+<ul>
+    <li><strong>Klucz tworzy twoja przeglądarka lub aplikacja</strong> przy pierwszym logowaniu. Jest losowy i inny dla
+    każdego konta.</li>
+    <li><strong>Klucz przechowuje Firebase</strong> (usługa Google, której używam do logowania). Wydaje go tylko po
+    zalogowaniu na twoje konto. Konto techniczne mojego serwera nie ma uprawnień do odczytu tych kluczy.</li>
+    <li><strong>Serwer dostaje klucz od ciebie</strong> z każdym żądaniem, używa go do odczytania lub zapisania danych
+    i zapomina. Nie zapisuje go w bazie, w sesji ani w dziennikach.</li>
+</ul>
+
+<p>Zaszyfrowane są: imię i nazwisko, adres, numer telefonu, adres do e-doręczeń, ostatnia lokalizacja, a w zgłoszeniach:
+dane zgłaszającego, miejsce, treść, prywatne uwagi i szczegóły wysyłki do adresata.</p>
+
+<p><strong>Niezaszyfrowane</strong> w bazie pozostają m.in.: adres e-mail, numer rejestracyjny
+pojazdu, data, kategoria i status zgłoszenia, zdjęcia oraz rozmowy z asystentem.</p>
+
+<p>Nie jest to (jeszcze) tzw.
+<a href="https://en.wikipedia.org/wiki/Zero-knowledge_service" target="_blank" rel="external">zero-knowledge security</a>, ani
+<a href="https://en.wikipedia.org/wiki/End-to-end_encryption" target="_blank" rel="external">end-to-end encryption</a>.
+Serwer musi na chwilę odszyfrować zgłoszenie, żeby ci je pokazać albo wysłać do straży miejskiej lub policji.
+Jako administrator obu systemów mogę też, np. zmuszony nakazem, połączyć bazę serwisu z kluczami z Firebase. Wymaga to
+świadomego działania w dwóch osobnych systemach zabezpieczonych
+<a href="https://en.wikipedia.org/wiki/Multi-factor_authentication" target="_blank" rel="external">MFA</a>.
+Na co dzień twoje zaszyfrowane dane są dla mnie nieczytelne.</p>
+
+<h3>2. Sama baza danych nie wystarczy, żeby odczytać zaszyfrowane dane</h3>
+
+<p>Kto wykradnie bazę danych lub jej kopię zapasową, zobaczy w zaszyfrowanych polach ciąg losowych znaków.
+Klucza nie ma ani w bazie, ani w kopii, a zgadnięcie go jest praktycznie niemożliwe. Kod szyfrujący jest jawny i
+<a href="https://github.com/uprzejmiedonosze/uprzejmiedonosze/blob/main/src/inc/Crypto.php"
+    target="_blank" rel="external">możesz go sprawdzić</a> (algorytm XChaCha20-Poly1305).</p>
+
+<p>Szyfrowanie nie chroni przed wszystkim. Ktoś, kto przejąłby pełną kontrolę nad działającym serwerem, mógłby
+podglądać dane w chwili, gdy z nich korzystasz, albo podszyć się pod serwer i próbować zdobyć klucze. Nie ochroni też
+przed osobą, która zaloguje się na twoje konto, dlatego zabezpiecz swoją skrzynkę e-mail lub konto Google.</p>
+
+<p>Dane kont założonych wcześniej są już zaszyfrowane, ale starszym i słabszym sposobem. Najbliższej nocy po twoim
+zalogowaniu serwer automatycznie odszyfruje je starym kluczem i od razu zaszyfruje nowym. Niczego nie musisz robić.
+W oczekiwaniu na tę operację serwer przechowuje oba potrzebne klucze w postaci zaszyfrowanej i kasuje je zaraz po niej.
+Kopie zapasowe zrobione przed zmianą pozostają przy starym szyfrowaniu, aż do ich skasowania.</p>
+
+{# Zrzut wiersza mojego konta (v2): jak go zrobić – docs/plans/2026-12-02-w1-klucze-uzytkownikow.md. Bez UID-u Firebase. #}
+{% set bountyDump = source('_bug-bounty.txt', ignore_missing = true) %}
+{% if bountyDump %}
+<h4 id="bug-bounty">Złam szyfr, wygraj 500 zł</h4>
+<p>Poniżej publikuję zapis mojego własnego konta, dokładnie taki, jaki leży w bazie danych: zaszyfrowane dane
+i zaszyfrowany klucz do nich. Pierwszej osobie, która odczyta z niego mój adres i opisze, jak to zrobiła, płacę 500 zł.
+Nagroda dotyczy złamania szyfru z tego zapisu, a nie włamania na serwer lub moje konto ani zdobycia adresu z innego źródła.
+Powodzenia!</p>
+<pre style="white-space: pre-wrap; overflow-wrap: anywhere">{{ bountyDump }}</pre>
+{% endif %}
+
+{% else %}
 <p>W styczniu 2025 wprowadziłem w serwisie pełne szyfrowanie danych użytkowników oraz zgłoszeń.
 Oto 3 rzeczy jakie musisz wiedzieć o bezpieczeństwie swoich danych.</p>
 
@@ -45,6 +104,7 @@ co sprawia, że złamanie szyfrowania jest praktycznie niemożliwe.</p>
     target="_blank" rel="external">tym adresem publikuję zawartość bazy danych Uprzejmie Donoszę</a> z danymi mojego konta.
 Jeśli potrafisz złamać szyfrowanie, to poznasz np. mój adres zamieszkania. Pierwszej osobie
 która tego dokona płacę 500 zł tzw. bug-bounty. Powodzenia!</p>
+{% endif %}
 
 <h3>3. Dane nieaktywnych kont są automatycznie usuwane</h3>
 

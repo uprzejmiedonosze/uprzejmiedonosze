@@ -34,15 +34,7 @@ Plan i niezmienniki: `docs/plans/2026-12-02-w1-klucze-uzytkownikow.md`. Za flag�
 - `POST /api/verify-token` zwraca dodatkowo `keyRequired: true`, gdy konto ma klucz, a żądanie go nie niosło.
 - Połączenie MCP sprzed W1 (token bez DEK) przy koncie z kluczem → **401** – trzeba połączyć ponownie.
 
-### GET `/api/rest/user/key`
-
-`{status}`: `none` (konto bez klucza), `pending` (część danych jeszcze w starym szyfrowaniu – migracja w nocy albo
-przyciskiem), `migrated`.
-
-### POST `/api/rest/user/key/migrate`
-
-Przepisuje dane konta na klucz od razu (przycisk „Zaszyfruj teraz”). Zwraca `{status, user, apps, skipped, migrated}`;
-`migrated: false` = część zgłoszeń nie dała się odczytać, spróbujemy ponownie w nocy.
+Dane sprzed W1 przepisuje na nowy klucz wyłącznie nocny batch (`src/tools/migrate-keys.php`); klient nic nie wywołuje.
 
 ## User endpoints
 

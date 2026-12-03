@@ -170,19 +170,6 @@ $app->group('/api/rest/user', function (RouteCollectorProxy $group) { // USER
         ->add(new AuthMiddleware());
     
     
-    // W1: stan klucza danych ('none' | 'pending' | 'migrated') i migracja na żądanie (ekran Konto w appce).
-    $group->get('/key', function (Request $request, Response $response) {
-        $response->getBody()->write(json_encode(['status' => \userkey\status($_SESSION['user_email'])]));
-        return $response;
-    })  ->add(new TokenSessionMiddleware())
-        ->add(new AuthMiddleware());
-
-    $group->post('/key/migrate', function (Request $request, Response $response) {
-        $response->getBody()->write(json_encode(\userkey\migrateNow($_SESSION['user_email'], $_SESSION['user_id'] ?? null)));
-        return $response;
-    })  ->add(new TokenSessionMiddleware())
-        ->add(new AuthMiddleware());
-
     // Dashboard (web /app) with texts already localized for the user's sex – see dashboardData().
     $group->get('/dashboard', function (Request $request, Response $response) {
         $response->getBody()->write(json_encode(dashboardData($request->getAttribute('user'), fresh: true)));

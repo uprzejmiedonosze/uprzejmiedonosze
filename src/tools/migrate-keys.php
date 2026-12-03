@@ -13,8 +13,8 @@ if (!\userkey\enabled()) {
     exit(0);
 }
 if (!\userkey\migrationKey()) {
-    echo date('Y-m-d H:i:s') . " — migrate-keys: brak MIGRATION_KEY\n";
-    exit(0);
+    \log_error('migrate-keys: brak MIGRATION_KEY albo zła długość (wymagane 32 B w base64) – konta zostają na v1');
+    exit(1);
 }
 
 $_SESSION = [];
