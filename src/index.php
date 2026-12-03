@@ -106,12 +106,6 @@ $app->post('/api/verify-token', SessionApiHandler::class . ':verifyToken')
     ->add(new JsonMiddleware())
     ->add(new JsonBodyParser());
 
-// W1: przepisanie danych konta na klucz z Firestore („Zaszyfruj teraz” na /app/account)
-$app->post('/api/key/migrate', SessionApiHandler::class . ':migrateKey')
-    ->add(new LoggedInMiddleware())
-    ->add(new JsonMiddleware())
-    ->add(new JsonBodyParser());
-
 $app->post('/user/validate', SessionApiHandler::class . ':validateUser')
     ->add(new SecureApiMiddleware())
     ->add(new JsonBodyParser());

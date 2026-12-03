@@ -12,7 +12,6 @@ import "./sites/gallery";
 import "./sites/my-apps";
 import "./sites/register";
 import "./sites/passkeys";
-import "./sites/userKey";
 import "./sites/delete-account";
 import "./sites/regulations";
 import "./sites/start";

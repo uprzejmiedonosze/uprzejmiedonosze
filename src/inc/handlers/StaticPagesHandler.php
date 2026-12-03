@@ -282,7 +282,9 @@ class StaticPagesHandler extends AbstractHandler {
         }
     
         try {
-            return WikiHandler::renderWithWiki($request, $response, $route);
+            return WikiHandler::renderWithWiki($request, $response, $route, [
+                'userKeys' => \userkey\enabled(), // bezpieczenstwo: opis szyfrowania v2 dopiero po włączeniu kluczy
+            ]);
         } catch (\Twig\Error\LoaderError $error) {
             return AbstractHandler::renderHtml($request, $response, "404");
         }
