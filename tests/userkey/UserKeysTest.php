@@ -11,8 +11,7 @@ use userkey\Keyring;
 use UprzejmieDonosze\Tests\DatabaseTestCase;
 
 /**
- * W1: klucz użytkownika (K_u z Firestore) → DEK konta → pola v2. Niezmienniki z
- * docs/plans/2026-12-02-w1-klucze-uzytkownikow.md.
+ * W1: klucz użytkownika (K_u z Firestore) → DEK konta → pola v2.
  */
 class UserKeysTest extends DatabaseTestCase
 {

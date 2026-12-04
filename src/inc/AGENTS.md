@@ -97,7 +97,7 @@ czysta `$_SESSION`). Układ katalogów `tests/` odpowiada obszarom (`API/`, `Dat
 - `UserKeys.php` (W1, za `USER_KEYS=1`): DEK konta owinięty kluczem z Firestore; `Keyring` = DEK tylko na czas żądania
   (nigdy w `$_SESSION`/logach). Klucz wnoszą `UserKeyMiddleware` (web, ciasteczko), `TokenSessionMiddleware` (REST,
   `X-UD-Key`) i token MCP. Rekord wczytany bez klucza zapisuje się bez zmian (passthrough) – nie odszyfrowuj cudzych
-  danych „na boku”. Plan: `docs/plans/2026-12-02-w1-klucze-uzytkownikow.md`.
+  danych „na boku”.
 - `AbstractHandler`: `redirect`, `renderHtml`, `renderJson`, `renderPdf`, `renderJpeg`, `renderCsv`, `renderXls`, `renderDoc`, `getParam`.
 
 ## Decyzje do znania

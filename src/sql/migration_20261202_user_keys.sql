@@ -1,5 +1,5 @@
 -- W1: klucz danych (DEK) per użytkownik, owinięty kluczem użytkownika z Firestore (K_u), oraz kolejka migracji
--- v1 → v2. Patrz src/inc/UserKeys.php i docs/plans/2026-12-02-w1-klucze-uzytkownikow.md.
+-- v1 → v2. Patrz src/inc/UserKeys.php.
 -- UWAGA: ALTER TABLE ... ADD COLUMN nie jest idempotentne – uruchom ten plik raz na bazę.
 CREATE TABLE IF NOT EXISTS user_keys (
     email       TEXT PRIMARY KEY,
