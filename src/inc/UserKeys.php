@@ -162,14 +162,20 @@ function migrateUser(string $email, string $uid, #[\SensitiveParameter] string $
         $stmt = \store\prepare('SELECT key FROM applications WHERE email = :e');
         $stmt->execute([':e' => $email]);
         foreach ($stmt->fetchAll(\PDO::FETCH_COLUMN) as $appId) {
-            $done = \semaphore\withLock($appId, 'migrateKeys', function () use ($appId) {
-                $app = \app\get($appId);
-                if ($app->isEncrypted()) {
-                    return false; // ani v1 z tym UID, ani v2 – zostawiamy
-                }
-                \app\save($app);
-                return true;
-            });
+            try {
+                $done = \semaphore\withLock($appId, 'migrateKeys', function () use ($appId) {
+                    $app = \app\get($appId);
+                    if ($app->isEncrypted()) {
+                        return false; // ani v1 z tym UID, ani v2 – zostawiamy
+                    }
+                    \app\save($app);
+                    return true;
+                });
+            } catch (\Throwable $e) {
+                // uszkodzone zgłoszenie zostaje bez zmian i nie blokuje pozostałych
+                \log_error("migrate-keys zgłoszenie $appId: " . get_class($e));
+                $done = false;
+            }
             $stats[$done ? 'apps' : 'skipped']++;
         }
 

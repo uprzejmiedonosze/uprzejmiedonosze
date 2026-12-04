@@ -302,6 +302,7 @@ class UserKeysTest extends DatabaseTestCase
         $_SESSION['user_id'] = 'some-other-uid'; // zgłoszenie zaszyfrowane innym UID – nie da się go odczytać
         $app = $this->newApp('w1-unreadable', self::EMAIL);
         \app\save($app);
+        $before = $this->rawRow('applications', 'w1-unreadable');
         \userkey\unlock(self::EMAIL, $this->userKey, self::UID);
         Keyring::clear();
         $_SESSION = [];
@@ -311,6 +312,27 @@ class UserKeysTest extends DatabaseTestCase
         self::assertSame(1, $totals['skipped']);
         self::assertFalse(\userkey\isMigrated(self::EMAIL), 'konto czeka na kolejne logowanie');
         self::assertFalse(\userkey\isQueued(self::EMAIL), 'para (UID, DEK) nie zostaje pod MIGRATION_KEY');
+        self::assertSame($before, $this->rawRow('applications', 'w1-unreadable'), 'nieczytelne zgłoszenie bez zmian');
+        \userkey\unlock(self::EMAIL, $this->userKey, self::UID);
+        self::assertTrue(\userkey\isQueued(self::EMAIL), 'kolejne żądanie z kluczem kolejkuje konto ponownie');
+    }
+
+    public function testCorruptReportDoesNotBlockTheRest(): void
+    {
+        $this->seedV1Account();
+        foreach (['w1-corrupt', 'w1-healthy'] as $id) {
+            \app\save($this->newApp($id, self::EMAIL));
+        }
+        $corrupt = json_decode($this->rawRow('applications', 'w1-corrupt'), true);
+        $corrupt['user'] = 'AAAA'; // skrót klucza pasuje, szyfrogram nie
+        $corrupt = json_encode($corrupt);
+        \store\prepare('UPDATE applications SET value = :v WHERE key = :k')->execute([':v' => $corrupt, ':k' => 'w1-corrupt']);
+
+        $result = \userkey\migrateUser(self::EMAIL, self::UID, \userkey\unlock(self::EMAIL, $this->userKey));
+
+        self::assertSame(['user' => 1, 'apps' => 2, 'skipped' => 1, 'migrated' => false], $result);
+        self::assertStringContainsString('"encrypted":"v2"', $this->rawRow('applications', 'w1-healthy'));
+        self::assertSame($corrupt, $this->rawRow('applications', 'w1-corrupt'));
     }
 
     public function testPendingAccountIsQueuedOnce(): void
@@ -344,6 +366,35 @@ class UserKeysTest extends DatabaseTestCase
     }
 
     /* ---- MCP ---- */
+
+    public function testOauthIdsFromBeforeW1WorkButStoredHashesAreNotIds(): void
+    {
+        $codes = new \oauth\AuthCodeRepository();
+        $tokens = new \oauth\RefreshTokenRepository();
+        $insert = function (string $id): void {
+            \store\prepare("INSERT INTO oauth_auth_codes (id, revoked, expires_at) VALUES (:i, 0, '2099-01-01')")->execute([':i' => $id]);
+            \store\prepare("INSERT INTO oauth_refresh_tokens (id, client_id, user_id, revoked, expires_at)
+                VALUES (:i, 'c', 'u', 0, '2099-01-01')")->execute([':i' => $id]);
+        };
+        $legacy = bin2hex(random_bytes(40)); // league: 80 znaków
+        $new = bin2hex(random_bytes(40));
+        $insert($legacy);
+        $insert(\oauth\tokenHash($new));
+
+        foreach ([$legacy, $new] as $id) {
+            self::assertFalse($codes->isAuthCodeRevoked($id));
+            self::assertFalse($tokens->isRefreshTokenRevoked($id));
+        }
+        self::assertTrue($codes->isAuthCodeRevoked(\oauth\tokenHash($new)));
+        self::assertTrue($tokens->isRefreshTokenRevoked(\oauth\tokenHash($new)));
+
+        foreach ([$legacy, $new] as $id) {
+            $codes->revokeAuthCode($id);
+            $tokens->revokeRefreshToken($id);
+            self::assertTrue($codes->isAuthCodeRevoked($id));
+            self::assertTrue($tokens->isRefreshTokenRevoked($id));
+        }
+    }
 
     public function testMcpCarriesTheDekThroughCodeTokenAndRefresh(): void
     {
