@@ -29,6 +29,11 @@ class UserKeyMiddleware implements MiddlewareInterface {
         $clearCookie = false;
         $cookie = $request->getCookieParams()[\userkey\cookieName()] ?? null;
         $key = \userkey\keyFromClient($cookie);
+        if ($key && !\isDev() && !\userkey\hasKey($email)) {
+            // Ciasteczko może pochodzić z sesji innego konta: samo nie zakłada klucza. Robi to verify-token (klucz z Firestore).
+            $key = null;
+            $clearCookie = true;
+        }
         if ($key) {
             try {
                 \userkey\unlock($email, $key, $_SESSION['user_id'] ?? null);
