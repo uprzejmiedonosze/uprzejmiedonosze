@@ -27,7 +27,7 @@ Dane osobowe konta i zgłoszeń szyfruje klucz danych (DEK), który serwer trzym
 K_u (32 B, base64url bez `=`) leży w Firestore `udKeys/{uid}` (pole `k`); tworzy go klient przy pierwszym logowaniu
 (reguły: `src/firestore.rules`, tylko odczyt właściciela i jednorazowe utworzenie). Appka wysyła go w **każdym** żądaniu
 `/api/rest/*` i w `POST /api/verify-token` jako `X-UD-Key` (pusty nagłówek, gdy klucza nie udało się pobrać).
-Plan i niezmienniki: `docs/plans/2026-12-02-w1-klucze-uzytkownikow.md`. Za flagą `USER_KEYS=1`.
+Za flagą `USER_KEYS=1`.
 
 - Konto z kluczem, żądanie **bez** nagłówka (appka sprzed W1) → **426** (jak przy `X-UD-Schema`).
 - Nagłówek pusty albo nieprawidłowy → **403** `{error, keyRequired: true}`; zły klucz (nie otwiera DEK konta) → **403**.
