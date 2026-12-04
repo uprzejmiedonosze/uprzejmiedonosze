@@ -63,7 +63,7 @@ zalogowaniu serwer automatycznie odszyfruje je starym kluczem i od razu zaszyfru
 W oczekiwaniu na tę operację serwer przechowuje oba potrzebne klucze w postaci zaszyfrowanej i kasuje je zaraz po niej.
 Kopie zapasowe zrobione przed zmianą pozostają przy starym szyfrowaniu, aż do ich skasowania.</p>
 
-{# Zrzut wiersza mojego konta (v2): jak go zrobić – docs/plans/2026-12-02-w1-klucze-uzytkownikow.md. Bez UID-u Firebase. #}
+{# Zrzut wiersza mojego konta (v2): zapytanie w src/sql/bug_bounty_dump.sql. #}
 {% set bountyDump = source('_bug-bounty.txt', ignore_missing = true) %}
 {% if bountyDump %}
 <h4 id="bug-bounty">Złam szyfr, wygraj 500 zł</h4>

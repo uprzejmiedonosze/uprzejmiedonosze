@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// W1 (docs/plans/2026-12-02-w1-klucze-uzytkownikow.md): klucz użytkownika K_u, którym serwer odwija klucz danych
+// W1: klucz użytkownika K_u, którym serwer odwija klucz danych
 // konta. Tworzy go klient (web/appka) przy pierwszym logowaniu; serwer nie ma tu dostępu (konto serwisowe bez ról
 // Firestore). Klucza nie można zmienić ani usunąć – utrata klucza = utrata zaszyfrowanych danych.
 service cloud.firestore {

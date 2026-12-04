@@ -3,7 +3,7 @@
 require_once(__DIR__ . '/Crypto.php');
 
 /*
- * W1 (docs/plans/2026-12-02-w1-klucze-uzytkownikow.md): dane osobowe szyfruje losowy klucz danych (DEK) użytkownika.
+ * W1: dane osobowe szyfruje losowy klucz danych (DEK) użytkownika.
  * DEK leży w bazie wyłącznie owinięty kluczem użytkownika K_u, który przechowuje Firestore (udKeys/{uid}) i podaje
  * klient: web w ciasteczku COOKIE, appka w nagłówku HEADER, MCP przez token (src/inc/oauth/Repositories.php).
  * K_u i DEK żyją tylko w pamięci jednego żądania (Keyring) – nigdy w $_SESSION, logach ani komunikatach błędów.
