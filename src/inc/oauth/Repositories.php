@@ -34,6 +34,14 @@ function tokenHash(string $token): string {
     return hash('sha256', $token);
 }
 
+/**
+ * Identyfikator sprzed W1 był zapisany wprost, nowe tylko jako skrót. Wartość w kształcie skrótu nigdy nie jest
+ * identyfikatorem (league losuje 80 znaków), więc nie szukamy jej wprost.
+ */
+function legacyId(string $id): ?string {
+    return preg_match('/^[0-9a-f]{64}$/', $id) ? null : $id;
+}
+
 /** The resource (audience) every MCP token is bound to. */
 function mcpResource(): string {
     return BASE_URL . 'mcp';
@@ -292,13 +300,13 @@ class AuthCodeRepository implements AuthCodeRepositoryInterface {
 
     public function revokeAuthCode(string $codeId): void {
         $stmt = \store\prepare('UPDATE oauth_auth_codes SET revoked = 1 WHERE id IN (:h, :id)');
-        $stmt->execute([':h' => tokenHash($codeId), ':id' => $codeId]);
+        $stmt->execute([':h' => tokenHash($codeId), ':id' => legacyId($codeId)]);
     }
 
     /** Wołane przy wymianie kodu na token: odwija DEK dla persistNewAccessToken/RefreshToken. */
     public function isAuthCodeRevoked(string $codeId): bool {
         $stmt = \store\prepare('SELECT revoked, wrapped_dek FROM oauth_auth_codes WHERE id IN (:h, :id)');
-        $stmt->execute([':h' => tokenHash($codeId), ':id' => $codeId]); // :id – kody sprzed W1
+        $stmt->execute([':h' => tokenHash($codeId), ':id' => legacyId($codeId)]); // :id – kody sprzed W1
         $row = $stmt->fetch(\PDO::FETCH_ASSOC);
         if (!$row || (int) $row['revoked'] === 1) {
             return true;
@@ -332,13 +340,13 @@ class RefreshTokenRepository implements RefreshTokenRepositoryInterface {
 
     public function revokeRefreshToken(string $tokenId): void {
         $stmt = \store\prepare('UPDATE oauth_refresh_tokens SET revoked = 1 WHERE id IN (:h, :id)');
-        $stmt->execute([':h' => tokenHash($tokenId), ':id' => $tokenId]);
+        $stmt->execute([':h' => tokenHash($tokenId), ':id' => legacyId($tokenId)]);
     }
 
     /** Wołane przy odświeżaniu: odwija DEK dla nowej pary tokenów. */
     public function isRefreshTokenRevoked(string $tokenId): bool {
         $stmt = \store\prepare('SELECT revoked, wrapped_dek FROM oauth_refresh_tokens WHERE id IN (:h, :id)');
-        $stmt->execute([':h' => tokenHash($tokenId), ':id' => $tokenId]); // :id – tokeny sprzed W1
+        $stmt->execute([':h' => tokenHash($tokenId), ':id' => legacyId($tokenId)]); // :id – tokeny sprzed W1
         $row = $stmt->fetch(\PDO::FETCH_ASSOC);
         if (!$row || (int) $row['revoked'] === 1) {
             return true;

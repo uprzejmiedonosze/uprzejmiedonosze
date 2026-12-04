@@ -6,6 +6,7 @@ require_once __DIR__ . '/../../export/inc/API.php';
 require_once __DIR__ . '/../../export/inc/middleware/TokenSessionMiddleware.php';
 require_once __DIR__ . '/../../export/inc/handlers/AbstractHandler.php';
 require_once __DIR__ . '/../../export/inc/middleware/UserKeyMiddleware.php';
+require_once __DIR__ . '/../../export/inc/handlers/SessionApiHandler.php';
 
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -132,6 +133,37 @@ class UserKeyMiddlewareTest extends DatabaseTestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertNotNull(\userkey\Keyring::get(self::EMAIL));
+    }
+
+    public function testCookieOfAnotherAccountDoesNotCreateAKey(): void
+    {
+        $email = 'w1-mw-other@example.com'; // konto bez klucza, w przeglądarce ciasteczko poprzedniego konta
+        $_SESSION['user_email'] = $email;
+        $_SESSION['user_id'] = 'uid-other';
+        $request = (new ServerRequestFactory())->createServerRequest('GET', 'https://localhost/app/list')
+            ->withCookieParams([\userkey\cookieName() => $this->b64($this->userKey)]);
+
+        $response = (new \UserKeyMiddleware())->process($request, $this->handler());
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertStringContainsString('Max-Age=0', $response->getHeaderLine('Set-Cookie'));
+        self::assertNull(\userkey\row($email));
+        \userkey\unlock($email, random_bytes(32)); // własny klucz konta nadal działa
+        self::assertNotNull(\userkey\Keyring::get($email));
+    }
+
+    public function testLoginWithoutKeyClearsTheCookieOfThePreviousAccount(): void
+    {
+        $login = function (string $uid): ResponseInterface {
+            $request = (new ServerRequestFactory())->createServerRequest('POST', 'https://localhost/api/verify-token')
+                ->withAttribute('firebaseUser', ['user_id' => $uid, 'user_email' => 'w1-mw-other@example.com',
+                    'user_name' => 'Test', 'user_picture' => '']);
+            return (new \SessionApiHandler())->verifyToken($request, new Response());
+        };
+        unset($_SESSION['user_id']);
+
+        self::assertStringContainsString('Max-Age=0', $login('uid-other')->getHeaderLine('Set-Cookie'));
+        self::assertSame('', $login('uid-other')->getHeaderLine('Set-Cookie'), 'to samo konto: ciasteczko zostaje');
     }
 
     public function testCurrentUserLoadedBeforeTheKeyIsReloadedAfterUnlock(): void

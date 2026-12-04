@@ -210,6 +210,9 @@ class SessionApiHandler extends AbstractHandler {
                 if ($keyB64 !== null) {
                     $response = $response->withAddedHeader('Set-Cookie', \userkey\cookieHeader($keyB64));
                 }
+            } elseif ($sessionUserId !== $firebaseUser['user_id']) {
+                // logowanie bez klucza na inne konto: ciasteczko poprzedniego nie może zostać
+                $response = $response->withAddedHeader('Set-Cookie', \userkey\cookieHeader(null));
             }
             $firebaseUser['keyRequired'] = !$key && \userkey\hasKey($firebaseUser['user_email']);
         }
