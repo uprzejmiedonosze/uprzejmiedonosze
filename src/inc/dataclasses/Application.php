@@ -254,9 +254,10 @@ class Application extends JSONObject implements \JsonSerializable {
     }
 
     /**
-     * Returns application date in Y-m-d format.
+     * Returns application date in Y-m-d format; empty for a draft that has no date yet.
      */
     public function getDate($pattern='d.MM.y'){
+        if (!isset($this->date)) return '';
         return formatDateTime($this->date, $pattern);
     }
 
@@ -270,7 +271,7 @@ class Application extends JSONObject implements \JsonSerializable {
         return implode(' ', [
             $this->address->address ?? '',
             $this->number ?? '',
-            isset($this->date) ? $this->getDate() : '', // drafts may have no date yet
+            $this->getDate(), // empty for drafts without a date
             $this->carInfo->plateId ?? '',
             $this->userComment ?? '',
             $this->getCategory()?->getFormal() ?? '',
@@ -290,6 +291,7 @@ class Application extends JSONObject implements \JsonSerializable {
      * Returns application time in H:i format.
      */
     public function getTime(): string{
+        if (!isset($this->date)) return '';
         $format = 'H:i'; // 24-hour format of an hour with leading zeros : Minutes with leading zeros
         if (($this->inexactHour ?? false) && !($this->dtFromPicture ?? true)) {
             $format = 'G:00'; // 24-hour format of an hour without leading zeros

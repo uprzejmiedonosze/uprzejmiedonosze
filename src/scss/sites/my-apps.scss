@@ -2,6 +2,12 @@
 @use "../lib/variables";
 @use "../lib/badge";
 
+// recydywa page lists every report for the plate; archived ones stay hidden there.
+// „Moje zgłoszenia” filters on the server (status 'active' skips archived).
+.car-info div.application-short.archived {
+  display: none;
+}
+
 .my-applications, .car-info {
   #apps-list.loading {
     opacity: .5;
@@ -136,10 +142,6 @@
   }
 
   div.application-short, .list .car .card {
-
-    &.archived {
-      display: none;
-    }
 
     h3 {
       font-weight: 400;
