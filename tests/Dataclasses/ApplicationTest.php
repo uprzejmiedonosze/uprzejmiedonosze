@@ -25,6 +25,16 @@ class ApplicationTest extends DatabaseTestCase
         }
     }
 
+    public function testDateAndTimeAreEmptyForDraftWithoutDate()
+    {
+        $app = Application::withJson($this->appJson, $this->email);
+        $this->assertEquals('31.03.2019', $app->getDate());
+        unset($app->date);
+        $this->assertSame('', $app->getDate());
+        $this->assertSame('', $app->getTime());
+        $this->assertSame('', $app->getSentDate());
+    }
+
     public function testGetCategoryFormalDependsOnWitness()
     {
         $app = Application::withJson($this->appJson, $this->email);

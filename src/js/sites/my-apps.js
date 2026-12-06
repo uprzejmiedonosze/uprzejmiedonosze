@@ -58,7 +58,7 @@ function filterAppsHandler(e) {
   const active = target.classList.contains('active')
   document.querySelectorAll(".status-filter a").forEach(el => el.classList.remove("active"))
   if (!active) target.classList.add("active")
-  appsList.dataset.status = active ? 'all' : target.id
+  appsList.dataset.status = active ? 'active' : target.id
   reloadApps()
 }
 
@@ -71,7 +71,7 @@ async function fetchApps(offset) {
   const appsList = document.getElementById('apps-list')
   const search = /** @type {HTMLInputElement|null} */ (document.getElementById('apps'))
   const params = new URLSearchParams({
-    status: appsList?.dataset.status || 'all',
+    status: appsList?.dataset.status || 'active',
     search: search?.value.trim() || '',
     limit: String(PAGE_SIZE),
     offset: String(offset)
@@ -84,7 +84,7 @@ async function fetchApps(offset) {
   // keep the filter on reload
   const url = new URL(window.location.href)
   url.search = ''
-  if (params.get('status') !== 'all') url.searchParams.set('status', params.get('status') || '')
+  if (params.get('status') !== 'active') url.searchParams.set('status', params.get('status') || '')
   if (params.get('search')) url.searchParams.set('q', params.get('search') || '')
   history.replaceState(null, '', url)
   return html

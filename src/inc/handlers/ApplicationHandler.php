@@ -248,7 +248,8 @@ class ApplicationHandler extends AbstractHandler {
      * extra row to tell whether a "Pokaż więcej" button is needed.
      */
     private static function appsPage(\user\User $user, array $params): array {
-        $query = \user\appsQueryFromParams($params);
+        // the web list hides archived reports unless their filter is picked
+        $query = \user\appsQueryFromParams($params + ['status' => 'active']);
         $apps = \user\apps($user, $query['status'], $query['search'], $query['limit'] + 1, $query['offset']);
         $hasMore = count($apps) > $query['limit'];
         return [
