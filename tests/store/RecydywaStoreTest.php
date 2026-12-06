@@ -128,9 +128,9 @@ class RecydywaStoreTest extends DatabaseTestCase
 
     public function testGetDetailedNeverExposesOtherReporters(): void
     {
-        // the other reporter's report is the oldest one, so it is the one lastTicket describes
-        $this->saveReport('k2-theirs', 'them@example.com', 'K2TEST1', '2026-01-01T10:00:00', 'UD/77/1', 'SM-THEIRS');
-        $this->saveReport('k2-mine', 'me@example.com', 'K2TEST1', '2026-02-01T10:00:00', 'UD/88/1', 'SM-MINE');
+        // the other reporter's report is the newest one, so it is the one lastTicket describes
+        $this->saveReport('k2-mine', 'me@example.com', 'K2TEST1', '2026-01-01T10:00:00', 'UD/88/1', 'SM-MINE');
+        $this->saveReport('k2-theirs', 'them@example.com', 'K2TEST1', '2026-02-01T10:00:00', 'UD/77/1', 'SM-THEIRS');
         $_SESSION['user_email'] = 'me@example.com';
         $_SESSION['user_id'] = 'uid-me@example.com';
 
@@ -157,6 +157,19 @@ class RecydywaStoreTest extends DatabaseTestCase
 
         self::assertStringContainsString('UD/88/2', $detailed->lastTicket);
         self::assertStringContainsString('SM-MINE', $detailed->lastTicket);
+    }
+
+    public function testLastTicketDescribesNewestReport(): void
+    {
+        $this->saveReport('k2-older', 'me@example.com', 'K2TEST3', '2026-01-05T10:00:00', 'UD/88/10', 'SM-OLD');
+        $this->saveReport('k2-newer', 'me@example.com', 'K2TEST3', '2026-03-20T14:30:00', 'UD/88/20', 'SM-NEW');
+        $_SESSION['user_email'] = 'me@example.com';
+
+        $detailed = \recydywa\getDetailed('K2TEST3');
+
+        self::assertStringContainsString('UD/88/20', $detailed->lastTicket);
+        self::assertStringContainsString('SM-NEW', $detailed->lastTicket);
+        self::assertStringNotContainsString('UD/88/10', $detailed->lastTicket);
     }
 
     public function testAddToGallery(): void
