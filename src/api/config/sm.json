@@ -1271,7 +1271,9 @@
             "ul. Rynek 1",
             "64-200 Wolsztyn"
         ],
-        "email": "strazmiejska@wolsztyn.pl"
+        "email": "strazmiejska@wolsztyn.pl",
+        "active": false,
+        "hint": "Jednostka została zlikwidowana z końcem marca 2026. Zgłoszenia z gminy Wolsztyn przyjmuje teraz Komenda Powiatowa Policji w Wolsztynie."
     },
     "Józefów": {
         "address": [
