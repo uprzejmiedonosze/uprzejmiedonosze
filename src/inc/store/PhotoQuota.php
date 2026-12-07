@@ -28,7 +28,7 @@ final class QuotaExceededException extends \RuntimeException {
 
 /** Limit dla użytkownika; null = bez limitu. @return array{limit:?int,tier:string} */
 function tierFor(User $user): array {
-    $patron = \patronite\get()[$user->getEmail()] ?? null;
+    $patron = \patronite\find($user->getEmail());
     $amount = ($patron && ($patron['active'] ?? false)) ? (float)($patron['amount'] ?? 0) : 0.0;
     // subskrypcja z aplikacji iOS daje te same progi; liczy się wyższy z dwóch (nie sumują się)
     $amount = max($amount, (float)\subscription\amount($user->getEmail()));

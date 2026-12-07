@@ -46,6 +46,9 @@ Statystyki globalne (`src/inc/store/GlobalStats.php`: liczniki strony głównej,
 Request tylko czyta memcached — przy braku danych strona główna chowa liczby (+ ostrzeżenie w Sentry), a wykresy są
 puste. staging i shadow nie mają `worker-cron`, więc nie mają tych statystyk.
 
+Listę patronów `worker-cron` pobiera co 5 minut (`tools/refresh-patronite.php`). Bez crona (dev, staging, shadow) odświeża ją
+dopiero request po wygaśnięciu cache'u (24 h).
+
 ## Środowiska
 
 | | dev | staging | prod | shadow |

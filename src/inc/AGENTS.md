@@ -76,6 +76,8 @@ Prompt zawiera linię „Rozmówca: imię, płeć” (`\assistant\interlocutor`,
 Załączniki (tylko aktywni patroni i subskrybenci iOS – `User::isPatron()`; obraz i PDF zużywają po kredycie `\quota`): `assistant/Attachments.php`.
 **Subskrypcje iOS** (`store/Subscription.php`, `integrations/RevenueCat.php`, webhook `/webhooks/revenuecat`): `User::isPatron()` = patronat
 Patronite albo aktywna subskrypcja; progi i `\quota\tierFor` biorą wyższy z dwóch. `\patronite\*` to nadal tylko lista Patronite (gratisy fizyczne, statystyki).
+Lista Patronite (`store/Patronite.php`): szukaj przez `\patronite\find()` (adres bez wielkości liter i spacji), nie po kluczu
+tablicy z `get()`. `store()` czyści `UserStats` kont ze zmianą statusu lub kwoty, więc odznaka nie czeka na TTL.
 Nowe narzędzie = wpis w `tools\definitions()` + gałąź w `tools\execute()` (tożsamość z `$user`, nigdy z argumentów modelu).
 Test: `ClientFake` przez `assistant\ChatClient::set()`, korpus przez `assistant\corpus\setRoot()`.
 

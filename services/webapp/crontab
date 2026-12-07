@@ -8,4 +8,4 @@
 30  3    *   *     *    /usr/bin/php8.4 /var/www/uprzejmiedonosze.net/webapp/tools/oauth-cleanup.php
 45  3    *   *     *    /usr/bin/php8.4 /var/www/uprzejmiedonosze.net/webapp/tools/migrate-keys.php
 0   1    *   *     *    /usr/bin/php8.4 /var/www/uprzejmiedonosze.net/webapp/tools/db-backup.php
-0   *    *   *     *    /usr/bin/php8.4 /var/www/uprzejmiedonosze.net/webapp/tools/refresh-patronite.php
+*/5 *    *   *     *    /usr/bin/php8.4 /var/www/uprzejmiedonosze.net/webapp/tools/refresh-patronite.php

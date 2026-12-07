@@ -35,6 +35,8 @@ namespace cache {
     }
 
     function key(Type $type, ?string $key): string {
+        // czyszczone po adresie z Patronite, który może różnić się od adresu konta wielkością liter
+        if ($type === Type::UserStats) $key = mb_strtolower($key ?? '');
         return $type->name . '-' . ($key ?? '');
     }
 

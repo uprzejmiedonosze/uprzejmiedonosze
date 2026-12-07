@@ -3,14 +3,25 @@
 
 use cache\Type;
 
+/** Listę odświeża cron (tools/refresh-patronite.php); długi TTL trzyma ostatnią dobrą kopię, gdy Patronite nie odpowiada. */
+const CACHE_TTL = 24 * 60 * 60;
+
+/** Patronite i konto mogą pisać ten sam adres z inną wielkością liter lub ze spacjami. */
+function normalizeEmail(string $email): string {
+    return mb_strtolower(trim($email));
+}
+
+function find(string $email): ?array {
+    return get()[normalizeEmail($email)] ?? null;
+}
+
 function is(string $email): bool {
-    $patrons = get();
-    return $patrons[$email]['active'] ?? false;
+    return find($email)['active'] ?? false;
 }
 
 function isFormer(string $email):bool {
-    $patrons = get();
-    return array_key_exists($email, $patrons) && !($patrons[$email]['active'] ?? false);
+    $patron = find($email);
+    return $patron !== null && !$patron['active'];
 }
 
 function active(bool $useCache=true): array {
@@ -22,13 +33,59 @@ function get(bool $useCache=true) {
     if($useCache && $patrons){
         return $patrons;
     }
-    $active = __get(PatronieStatus::ACTIVE);
-    $inactive = __get(PatronieStatus::INACTIVE);
-    $patrons = array_merge($active, $inactive);
+    return refresh();
+}
 
-    if (count($patrons) > 0)
-        \cache\set(Type::Patronite, "", $patrons, 0, 6*60*60);
+function refresh(): array {
+    $active = __get(PatronieStatus::ACTIVE);
+    // pusta lista aktywnych to błąd po stronie Patronite, nie brak patronów
+    if (!$active) return \cache\get(Type::Patronite, "") ?: [];
+    return store(index(array_merge($active, __get(PatronieStatus::INACTIVE))));
+}
+
+/** Zapisuje listę i czyści statystyki (w nich odznaka patrona) kont, którym zmienił się status lub kwota. */
+function store(array $patrons): array {
+    $previous = \cache\get(Type::Patronite, "") ?: [];
+    \cache\set(Type::Patronite, "", $patrons, 0, CACHE_TTL);
+
+    $state = fn(?array $patron) => $patron ? [(bool)$patron['active'], (float)$patron['amount']] : null;
+    foreach (array_keys($previous + $patrons) as $email) {
+        if ($state($previous[$email] ?? null) !== $state($patrons[$email] ?? null))
+            \cache\delete(Type::UserStats, $email);
+    }
     return $patrons;
+}
+
+/**
+ * Rekordy z API (obie listy) -> mapa e-mail => patron. Ten sam adres bywa w kilku rekordach (np. po zmianie progu):
+ * wygrywa aktywny, potem własny przed dopisanym w notatce, potem wyższa kwota.
+ */
+function index(array $records): array {
+    $output = [];
+    $rank = fn(array $entry) => [$entry['active'], !($entry['duplicate'] ?? false), (float)$entry['amount']];
+    $put = function (string $email, array $entry) use (&$output, $rank): void {
+        $email = normalizeEmail($email);
+        if ($email === '') return;
+        if (!isset($output[$email]) || $rank($entry) > $rank($output[$email])) $output[$email] = $entry;
+    };
+
+    foreach ($records as $patron) {
+        $entry = [
+            "amount" => $patron["amount"],
+            "note" => $patron["note"] ?? null,
+            "active" => (($patron["status"] ?? false) == 'aktywna')
+        ];
+        $put($patron["email"] ?? '', $entry);
+        // dodatkowe adresy konta wpisane ręcznie w notatce patrona
+        foreach (preg_split('/[\s,;]+/', $patron["note"] ?? '', -1, PREG_SPLIT_NO_EMPTY) as $email) {
+            if (!str_contains($email, "@")) continue;
+            $put(trim($email, ".<>()\"'"), [
+                "note" => "imported from " . $patron["email"],
+                "duplicate" => true
+            ] + $entry);
+        }
+    }
+    return $output;
 }
 
 enum PatronieStatus:string {
@@ -44,30 +101,11 @@ function __get(PatronieStatus $status):array {
             [], "Patronite", array(
                 "Authorization: token " . \PATRONITE_TOKEN,
                 "Content-Type: application/json"
-            ));
+            ), timeout: 30);
         \telemetry\log('api_patronite', null, ['status' => 'success']);
     } catch (\Throwable $e) {
         \telemetry\log('api_patronite', null, ['status' => 'error']);
         throw $e;
     }
-    if (!($result['results']??null)) return [];
-
-    $output = array();
-    foreach ($result['results'] as $patron) {
-        $output[$patron["email"]] = array(
-            "amount" => $patron["amount"],
-            "note" => $patron["note"],
-            "active" => (($patron["status"] ?? false) == 'aktywna')
-        );
-        if (!str_contains($patron["note"] ?? '', "@")) continue;
-        foreach(explode(",", $patron["note"]) as $email) {
-            $output[$email] = array(
-                "amount" => $patron["amount"],
-                "note" => "imported from " . $patron["email"],
-                "active" => (($patron["status"] ?? false) == 'aktywna'),
-                "duplicate" => true
-            );
-        }
-    }
-    return $output;
+    return $result['results'] ?? [];
 }
