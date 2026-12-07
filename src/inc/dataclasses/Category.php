@@ -72,7 +72,7 @@ class Category extends JSONObject{
      * Jedno źródło prawdy o adresacie narzuconym przez kategorię (używają go API, MCP i Application::guessSMData(); klienty
      * dostają wynik w `recipient.policy`):
      * - `voivodeship` – `requiresVideo` (hałas, drift): zawsze wojewódzka (albo miejska) skrzynka „Stop agresji drogowej”, z pominięciem komisariatu;
-     * - `police` – `stopAgresjiOnly`: Policja (Stop Agresji): najbliższy komisariat, a gdy go nie ma, skrzynka wojewódzka;
+     * - `police` – `stopAgresjiOnly`: Policja (Stop Agresji): najbliższy komisariat, a gdy go nie ma, skrzynka wojewódzka (z nagraniem zawsze wojewódzka);
      * - `sm` – bez narzucenia: wybór użytkownika (SM albo Policja).
      * Flagi w categories.json zostają (używa ich web i aplikacja); `requiresVideo` ma pierwszeństwo przed `stopAgresjiOnly`.
      */

@@ -559,7 +559,10 @@ $app->group('/api/rest/app', function (RouteCollectorProxy $group) { // APPLICAT
                 throw new HttpForbiddenException($request, "Nie posiadasz zgłoszenia o ID $appId");
             if (!$application->isEditable())
                 throw new HttpForbiddenException($request, "Zgłoszenie $appId nie może być edytowane");
-            return \app\save(removeApplicationVideo($application));
+            removeApplicationVideo($application);
+            if (!empty($application->smCity))
+                $application->guessSMData(true); // bez filmu Policja to znów najbliższy komisariat
+            return \app\save($application);
         });
         $response->getBody()->write(json_encode(applicationToRest($application)));
         return $response;

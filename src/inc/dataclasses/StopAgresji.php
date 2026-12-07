@@ -30,7 +30,7 @@ class StopAgresji extends SM {
 
   /**
    * Wojewódzka (albo miejska, np. KSP) skrzynka „Stop agresji drogowej”, z pominięciem komisariatów.
-   * Tu trafiają zgłoszenia hałasu i driftu z nagraniem (Category::requiresVideo()).
+   * Tu trafiają zgłoszenia z nagraniem kierowane na Policję, w tym hałas i drift (Application::guessSMData()).
    * @SuppressWarnings(PHPMD.CamelCaseVariableName)
    */
   public static function guessVoivodeship(object $address): string {

@@ -401,14 +401,21 @@ class Application extends JSONObject implements \JsonSerializable {
 
         // can update
         if ($this->stopAgresji()) {
-            // hałas i drift (zawsze z nagraniem) idą na wojewódzką skrzynkę SAD, nie do komisariatu (Category::recipientPolicy())
-            $this->smCity = $this->recipientPolicy() === \Category::POLICY_VOIVODESHIP
-                ? \StopAgresji::guessVoivodeship($this->address)
-                : \StopAgresji::guess($this->address);
+            $this->smCity = $this->guessPoliceKey();
             return \SM::resolve($this->smCity, true);
         }
         $this->smCity = \SM::guess($this->address);
         return \SM::resolve($this->smCity, false);
+    }
+
+    /**
+     * Klucz jednostki Policji dla adresu zgłoszenia: z nagraniem (każda kategoria) oraz dla hałasu i driftu
+     * wojewódzka skrzynka SAD, w pozostałych przypadkach komisariat (a gdy go nie ma, też skrzynka wojewódzka).
+     */
+    public function guessPoliceKey(): string {
+        return $this->hasVideo() || $this->recipientPolicy() === \Category::POLICY_VOIVODESHIP
+            ? \StopAgresji::guessVoivodeship($this->address)
+            : \StopAgresji::guess($this->address);
     }
 
     public function hasAPI(): bool{

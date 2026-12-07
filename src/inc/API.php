@@ -634,6 +634,8 @@ function attachVideo(string $appId, string $tmpPath, string $mime, User $user): 
             // najpierw z dysku, potem przez proxy z B2 – link działa w obu przypadkach). Nieudany upload ponowi syncToS3().
             if (\storage\isEnabled() && !\storage\upload(ROOT . $key, $key))
                 log_error("Nie udało się wysłać nagrania {$application->id} do B2 – zostaje lokalnie do syncToS3()");
+            if (!empty($application->smCity))
+                $application->guessSMData(true); // film zmienia adresata po stronie Policji
             return \app\save($application);
         });
     } finally {

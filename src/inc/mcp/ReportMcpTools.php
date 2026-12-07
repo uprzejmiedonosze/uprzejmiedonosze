@@ -753,7 +753,7 @@ final class ReportMcpTools {
         };
         return [
             'sm' => $summarize(\SM::guess($application->address), false),
-            'police' => $summarize(\StopAgresji::guess($application->address), true),
+            'police' => $summarize($application->guessPoliceKey(), true),
         ];
     }
 

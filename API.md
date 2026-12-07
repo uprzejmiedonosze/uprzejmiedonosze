@@ -132,6 +132,8 @@ All application endpoints return the application JSON plus a derived `recipient`
 (`{key, name, shortName, isPolice, automated, unknown, stopAgresjiForced, policy}`) — who the report goes to.
 `policy` is what the category imposes (`Category::recipientPolicy()`): `sm` (user's choice), `police` (Stop Agresji: nearest
 station, else the voivodeship mailbox) or `voivodeship` (noise/drift: always the voivodeship „Stop agresji drogowej” mailbox).
+A report with a video that goes to the police (`stopAgresji`) is always sent to the voivodeship mailbox, whatever the category
+(`policy` stays what the category says). Attaching or removing the video re-resolves the recipient of a saved report.
 `GET /api/rest/user/apps` returns `recipient` for every item too. Errors are `{error, status}`;
 validation errors (HTTP 422) also carry `field` (`plateId`, `address`, `datetime`, `comment`,
 `status`, `images`). These endpoints share their implementation (`src/inc/API.php`) with the
@@ -348,7 +350,8 @@ Reverse geocoding using Google Maps API.
 Reverse geocoding using Nominatim API.
 
 Returns `{address, sm, sa, saVoivodeship}`: `sa` is the nearest police station (else the voivodeship mailbox), `saVoivodeship` is always the
-voivodeship „Stop agresji drogowej” mailbox — the recipient of categories whose `recipient.policy` is `voivodeship` (noise, drift).
+voivodeship „Stop agresji drogowej” mailbox — the recipient of categories whose `recipient.policy` is `voivodeship` (noise, drift)
+and of every police-bound report with a video.
 
 ### GET `/api/rest/geo/{lat},{lng}/m`
 

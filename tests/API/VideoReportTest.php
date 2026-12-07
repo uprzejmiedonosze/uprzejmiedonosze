@@ -214,18 +214,19 @@ class VideoReportTest extends DatabaseTestCase
         $app = $this->withVideo($this->withImages($this->draft($user)));
         $saved = updateApplication($app, $this->now('-2 days'), false, self::LEAK, $this->szczecin(), 'ZS12345', '', true, [], $user);
         $this->assertSame('ready', $saved->status);
-        $this->assertNotSame('zachodniopomorskie', $saved->smCity, 'zwykła kategoria idzie do komisariatu, nie na skrzynkę wojewódzką');
+        $this->assertSame('zachodniopomorskie', $saved->smCity, 'z filmem każde zgłoszenie na Policję idzie na skrzynkę wojewódzką');
     }
 
-    public function testVideoDoesNotChangeRecipientOfOtherCategories(): void
+    public function testPoliceReportWithVideoGoesToVoivodeshipStopAgresji(): void
     {
         $user = $this->savedUser();
         $station = \Police::guess($this->szczecin());
-        $this->assertNotSame('zachodniopomorskie', $station);
+        $sm = \SM::guess($this->szczecin());
 
-        // [kategoria, wybór użytkownika „Policja”, adresat]: 26 = zwykła (wybór użytkownika), 19 = tylko Policja
-        foreach ([[26, true, $station], [19, true, $station], [19, false, $station], [26, false, \SM::guess($this->szczecin())]] as [$cat, $police, $expected]) {
-            foreach ([false, true] as $video) {
+        // [kategoria, wybór „Policja”, adresat bez filmu, adresat z filmem]: 26 = wybór użytkownika, 19 = tylko Policja
+        foreach ([[26, true, $station, 'zachodniopomorskie'], [19, true, $station, 'zachodniopomorskie'],
+                  [19, false, $station, 'zachodniopomorskie'], [26, false, $sm, $sm]] as [$cat, $police, $plain, $filmed]) {
+            foreach ([[false, $plain], [true, $filmed]] as [$video, $expected]) {
                 $app = $this->withImages($this->draft($user));
                 if ($video)
                     $app = $this->withVideo($app);
@@ -234,6 +235,21 @@ class VideoReportTest extends DatabaseTestCase
                 $this->assertSame($expected, $saved->smCity, "kat. $cat, police=" . (int)$police . ', film=' . (int)$video);
             }
         }
+    }
+
+    public function testAttachingVideoToSavedPoliceReportChangesRecipient(): void
+    {
+        $user = $this->savedUser();
+        $saved = updateApplication($this->withImages($this->draft($user)), $this->now('-1 day'), false, 19,
+            $this->szczecin(), 'ZS12345', '', true, [], $user);
+        $this->assertSame(\Police::guess($this->szczecin()), $saved->smCity);
+
+        \storage\b2(new S3('bucket', 'k', 's', 'https://example.test', 'us-east-1', ['handler' => new MockHandler([new Result([])])]));
+        $tmp = tempnam(sys_get_temp_dir(), 'vid');
+        file_put_contents($tmp, $this->mp4Bytes());
+        $filmed = attachVideo($saved->id, $tmp, 'video/mp4', $user);
+        $this->assertSame('zachodniopomorskie', $filmed->smCity);
+        @unlink(ROOT . $filmed->video->url);
     }
 
     public function testVideoAllowsAtMostTwoPhotos(): void
