@@ -268,8 +268,10 @@ final class ReportMcpTools {
      * @return list<string>
      */
     public static function sortedCategoryIds(array $categories): array {
-        // bez kategorii wymagających nagrania (hałas, drift) – film dołącza tylko aplikacja mobilna
-        $ids = array_keys(array_filter($categories, fn($c) => !($c instanceof \Category) || !$c->requiresVideo()));
+        // bez kategorii wymagających nagrania (hałas, drift – film dołącza tylko aplikacja mobilna) i bez schowanych
+        // (mają tytuł, ale żadnej grupy: stan techniczny 27–30)
+        $ids = array_keys(array_filter($categories, fn($c) => !($c instanceof \Category)
+            || (!$c->requiresVideo() && !(isset($c->title) && empty($c->groups)))));
         sort($ids, SORT_NUMERIC);
         return $ids;
     }

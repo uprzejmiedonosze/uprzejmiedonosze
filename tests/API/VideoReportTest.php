@@ -18,13 +18,13 @@ use user\User;
 /**
  * Zgłoszenia z nagraniem: hałas/wydech i drift (`requiresVideo`) wymagają filmu i idą na wojewódzką skrzynkę
  * „Stop agresji drogowej”; nagranie można dołączyć do każdej kategorii (wtedy najwyżej dwa zdjęcia); kategorie stanu
- * technicznego są na zwykłej liście (grupa 6). Web i MCP nie pokazują kategorii wymagających nagrania.
+ * technicznego (27–30) są schowane (bez grupy). Web i MCP nie pokazują kategorii wymagających nagrania ani schowanych.
  */
 class VideoReportTest extends DatabaseTestCase
 {
     private const NOISE = 31;   // Hałas i spaliny (requiresVideo)
     private const DRIFT = 32;   // Drift lub jazda na jednym kole (requiresVideo)
-    private const LEAK = 28;    // Wyciek płynów (zwykła lista, tylko Policja)
+    private const LEAK = 28;    // Wyciek płynów (schowana, tylko Policja)
 
     protected function tearDown(): void
     {
@@ -117,7 +117,7 @@ class VideoReportTest extends DatabaseTestCase
             $this->assertFalse($CATEGORIES[$id]->requiresVideo(), "$id requiresVideo");
             $this->assertTrue($CATEGORIES[$id]->isStopAgresjiOnly(), "$id tylko Policja");
             $this->assertFalse($CATEGORIES[$id]->isParking());
-            $this->assertSame([6], (array)$CATEGORIES[$id]->groups);
+            $this->assertObjectNotHasProperty('groups', $CATEGORIES[$id], "$id: schowana");
         }
         foreach ($CATEGORIES as $id => $c) {
             $this->assertObjectNotHasProperty('beta', $c, "$id: bez flag testowych");
@@ -215,6 +215,25 @@ class VideoReportTest extends DatabaseTestCase
         $saved = updateApplication($app, $this->now('-2 days'), false, self::LEAK, $this->szczecin(), 'ZS12345', '', true, [], $user);
         $this->assertSame('ready', $saved->status);
         $this->assertNotSame('zachodniopomorskie', $saved->smCity, 'zwykła kategoria idzie do komisariatu, nie na skrzynkę wojewódzką');
+    }
+
+    public function testVideoDoesNotChangeRecipientOfOtherCategories(): void
+    {
+        $user = $this->savedUser();
+        $station = \Police::guess($this->szczecin());
+        $this->assertNotSame('zachodniopomorskie', $station);
+
+        // [kategoria, wybór użytkownika „Policja”, adresat]: 26 = zwykła (wybór użytkownika), 19 = tylko Policja
+        foreach ([[26, true, $station], [19, true, $station], [19, false, $station], [26, false, \SM::guess($this->szczecin())]] as [$cat, $police, $expected]) {
+            foreach ([false, true] as $video) {
+                $app = $this->withImages($this->draft($user));
+                if ($video)
+                    $app = $this->withVideo($app);
+                $saved = updateApplication($app, $this->now('-1 day'), false, $cat, $this->szczecin(), 'ZS12345', '', true, [], $user, $police);
+                $saved->guessSMData(true); // jak tuż przed wysyłką
+                $this->assertSame($expected, $saved->smCity, "kat. $cat, police=" . (int)$police . ', film=' . (int)$video);
+            }
+        }
     }
 
     public function testVideoAllowsAtMostTwoPhotos(): void
@@ -361,6 +380,7 @@ class VideoReportTest extends DatabaseTestCase
         $ids = array_map('intval', \mcp\ReportMcpTools::sortedCategoryIds($CATEGORIES));
         $this->assertNotContains(self::NOISE, $ids);
         $this->assertNotContains(self::DRIFT, $ids);
+        $this->assertNotContains(self::LEAK, $ids, 'schowana');
         $this->assertContains(5, $ids);
     }
 }

@@ -424,8 +424,7 @@
         "carImageHint": "Dodaj zbliżenie tablicy rejestracyjnej.",
         "stopAgresjiOnly": true,
         "parking": false,
-        "order": 1,
-        "groups": [6]
+        "order": 1
     },
     "28": {
         "title": "Wyciek płynów",
@@ -441,8 +440,7 @@
         "carImageHint": "Dodaj zdjęcie całego pojazdu z widoczną tablicą rejestracyjną.",
         "stopAgresjiOnly": true,
         "parking": false,
-        "order": 2,
-        "groups": [6]
+        "order": 2
     },
     "29": {
         "title": "Elementy wystające",
@@ -458,8 +456,7 @@
         "carImageHint": "Dodaj zbliżenie wystającego elementu.",
         "stopAgresjiOnly": true,
         "parking": false,
-        "order": 3,
-        "groups": [6]
+        "order": 3
     },
     "30": {
         "title": "Przyciemnione szyby lub światła",
@@ -475,8 +472,7 @@
         "carImageHint": "Dodaj zdjęcie przyciemnionych szyb lub świateł.",
         "stopAgresjiOnly": true,
         "parking": false,
-        "order": 4,
-        "groups": [6]
+        "order": 4
     },
     "31": {
         "title": "Hałas i spaliny",

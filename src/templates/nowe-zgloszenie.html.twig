@@ -188,9 +188,16 @@
         {# --- Wszystkie kategorie podzielone na grupy --- #}
         <div id="allCategories" {% if not showAll %}style="display:none"{% endif %}>
         {% for groupId, groupDef in categoryGroups %}
-        {% if groupId != 0 %}
+        {# grupa bez pozycji na webie (np. „Hałas i drift” – tylko aplikacja) nie ma nagłówka #}
+        {% set hasVisible = false %}
+        {% for catDef in categories %}
+            {% if catDef.title is not null and catDef.groups is defined and groupId in (catDef.groups|cast_to_array) and not catDef.requiresVideo %}
+                {% set hasVisible = true %}
+            {% endif %}
+        {% endfor %}
+        {% if groupId != 0 and hasVisible %}
             <div class="category-group">
-                <h4>{{ groupDef.webName ?? groupDef.name }}</h4>
+                <h4>{{ groupDef.name }}</h4>
                 <div class="grid">
                 {% for catId, catDef in categories %}
                 {# hałas i drift wymagają nagrania – dołącza je tylko aplikacja mobilna #}
