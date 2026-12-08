@@ -120,6 +120,12 @@
                         placeholder="(wskaż lokalizację na mapie)" data-type="geo"
                         value="{{ app.address.address ?? '' }}" />
                 </div>
+                <div class="map-external-links">
+                    Podgląd miejsca:
+                    <a id="mapLinkStreetView" href="#" target="_blank" rel="noopener noreferrer">Google Street View</a>
+                    ·
+                    <a id="mapLinkGeoportal" href="#" target="_blank" rel="noopener noreferrer">Geoportal</a>
+                </div>
             </div>
             <div>
                 <label for="unitToggle">Wybierz adresata: policja czy straż miejska?</label>

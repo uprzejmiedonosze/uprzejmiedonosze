@@ -1,6 +1,7 @@
 import mapboxgl from 'mapbox-gl'
 import Api from './Api'
 import { error } from "./toast"
+import { updateMapLinks } from "./map-links"
 
 let map // represents mapboxgl.Map
 let stopAgresji = false
@@ -64,6 +65,8 @@ export function initMaps(lastLocation, _stopAgresji) {
   map.dragRotate.disable()
   map.touchZoomRotate.disableRotation()
 
+  updateMapLinks(center[1], center[0])
+
   if (input && (!input.value || input.value.trim().length == 0))
     setAddressByLatLng(center[1], center[0], 'init');
   else {
@@ -99,6 +102,7 @@ function parseStoredAddress() {
 let timeout
 function updateAddressDebounce() {
   const { lat, lng } = map.getCenter()
+  updateMapLinks(lat, lng)
   clearTimeout(timeout);
   timeout = setTimeout(setAddressByLatLng.bind(this, lat, lng, 'map'), 1000);
 }
@@ -108,6 +112,7 @@ function updateAddressDebounce() {
 let lookupSeq = 0
 
 export function setAddressByLatLng(lat, lng, from) {
+  updateMapLinks(lat, lng)
   geoLoading(from)
   const address = /** @type {HTMLInputElement} */ (document.getElementById("address"))
 
