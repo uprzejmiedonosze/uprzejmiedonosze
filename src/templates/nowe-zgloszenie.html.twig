@@ -283,8 +283,14 @@
 {% if app.statements is not defined or not app.statements.witness %}
     {% set witness = false %}
 {% endif %}
+{# zgłoszenie z filmem: zawsze „świadek”; zablokowane pole nie jest wysyłane z formularzem, stąd pole ukryte #}
+{% if app.hasVideo %}
+        <input type="hidden" name="witness" value="on" />
+        <input type="checkbox" id="witness" checked disabled />
+{% else %}
         <input type="checkbox" name="witness" id="witness" {% if witness %}checked{% endif %} />
-        <label for="witness" class="checkbox">
+{% endif %}
+        <label for="witness" class="checkbox{% if app.hasVideo %} disabled{% endif %}">
             {{ app.guessUserSex.bylam|capitalize }} świadkiem momentu parkowania
         </label>
         </fieldset>

@@ -125,6 +125,7 @@ class VideoReportTest extends DatabaseTestCase
         }
         $this->assertTrue($CATEGORIES[5]->isParking());
         $this->assertFalse($CATEGORIES[5]->requiresVideo());
+        $this->assertFalse($CATEGORIES[18]->isParking(), 'jazda po chodniku to nie parkowanie');
     }
 
     public function testRecipientPolicyOfCategories(): void
@@ -354,8 +355,9 @@ class VideoReportTest extends DatabaseTestCase
         $this->assertStringContainsString('W załączeniu znajduje się zgłoszenie oraz zdjęcia w pliku zip. Nagranie wideo zdarzenia: ' . BASE_URL . "cdn2/x/{$app->id},vi.mp4", $email);
         $this->assertStringContainsString('Zdjęcia i nagranie ' . $app->guessUserSex()['wykonalam'] . ' samodzielnie', $email);
         $this->assertStringContainsString('art. 60 ust. 2 pkt 2 prd', $email);
-        $this->assertStringNotContainsString('parkowania', $email);
-        $this->assertStringNotContainsString('agendaparkingowa', $email);
+        $this->assertStringNotContainsString('momentu parkowania', $email);
+        // stopka o Agendzie Parkingowej idzie w każdym zgłoszeniu, także o hałasie i drifcie
+        $this->assertStringContainsString('agendaparkingowa.pl', $email);
 
         $confirmation = confirmationData($app);
         $this->assertStringContainsString('naocznym świadkiem zdarzenia', $confirmation['witness']);
@@ -378,6 +380,20 @@ class VideoReportTest extends DatabaseTestCase
         $this->assertStringContainsString('świadkiem samego momentu parkowania', $email);
         $this->assertStringContainsString('agendaparkingowa.pl', $email);
         $this->assertStringContainsString('świadkiem parkowania', confirmationData($app)['witness']);
+    }
+
+    public function testSidewalkDrivingHasFooterButNoParkingWitnessSentence(): void
+    {
+        $user = $this->savedUser();
+        $app = $this->withImages($this->draft($user));
+        $app = updateApplication($app, $this->now(), false, 18, $this->szczecin(), 'ZS12345', '', false, [], $user);
+
+        $email = (new \MailGun())->formatEmail($app, false);
+        $this->assertStringNotContainsString('momentu parkowania', $email);
+        $this->assertStringContainsString('agendaparkingowa.pl', $email);
+        // wybór „byłem świadkiem” zostaje: bez niego treść ma ostrożniejsze brzmienie
+        $this->assertStringContainsString('dojazd jest możliwy wyłącznie wzdłuż chodnika', $email);
+        $this->assertSame('', confirmationData($app)['witness']);
     }
 
     public function testStopAgresjiVoivodeshipFallbacks(): void

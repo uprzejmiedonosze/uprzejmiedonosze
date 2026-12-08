@@ -180,7 +180,7 @@ POST params (JSON body):
   * `datetime` — not in the future
   * `comment` (optional, default ''; required for category 0)
   * `category`
-  * `witness` (optional bool, default false)
+  * `witness` (optional bool, default false) — clients send `true`, with the checkbox locked, for a report with a video
   * `extensions` (optional) — array `[6, 7]` or comma-separated string `"6,7"`
   * `stopAgresji` (optional) — `"SA"` (Policja) / `"SM"`, or bool; remembered as the account default
 
@@ -301,7 +301,7 @@ Removes the video. Response: the application.
 
 Everything the confirmation step shows before sending/saving (web "Sprawdź przed wysłaniem"), built with the
 same methods as the web template so gendered phrases match: `body` (formal text + extensions + comment),
-`witness` ("Nie byłeś/byłaś świadkiem parkowania."; for non-parking categories "", for `requiresVideo` ones "Byłeś naocznym
+`witness` ("Nie byłeś/byłaś świadkiem parkowania."; for non-parking categories (`parking: false` in categories.json, e.g. 18) "", for `requiresVideo` ones "Byłeś naocznym
 świadkiem zdarzenia."), `video` (`{size, mime, url}` or null), `shortAddress`, `plateId`, `vehicleBox` (pixels, or null when
 the confirmed plate differs from the one read from the photo), `recipient {name, shortName, automated, unknown}`
 and `sender {name, email, address, msisdn, edelivery}`. Owner only.

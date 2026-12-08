@@ -156,6 +156,7 @@
         "mandate": 1500,
         "contextImageHint": "Dodaj zdjęcie z pojazdem na chodniku/za słupkami.",
         "carImageHint": "Dodaj zdjęcie całego pojazdu z przodu lub z tyłu.",
+        "parking": false,
         "stopAgresjiOnly": true,
         "order": 10,
         "groups": [3]
