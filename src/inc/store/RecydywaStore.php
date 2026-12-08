@@ -112,8 +112,7 @@ function publicPlateEntries(array $apps): array {
 function lastTicket(array $recydywa): string {
     if (!sizeof($recydywa)) return "";
 
-    // for no reason the order of this array is reversed 
-    $lastTicket = end($recydywa);
+    $lastTicket = $recydywa[0];
 
     global $STATUSES;
 

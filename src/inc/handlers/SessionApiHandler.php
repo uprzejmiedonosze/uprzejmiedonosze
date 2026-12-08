@@ -225,10 +225,13 @@ class SessionApiHandler extends AbstractHandler {
         $application = \app\get($appId);
         $this->checkEditable($request, $application);
         $this->checkOwnership($request, $application);
-        if (!isset($application->carInfo->plateId)) {
+        $queryParams = $request->getQueryParams();
+        $queryPlateId = is_string($queryParams['plateId'] ?? null) ? trim($queryParams['plateId']) : '';
+        $plateId = $queryPlateId !== '' ? $queryPlateId : ($application->carInfo->plateId ?? null);
+        if (empty($plateId)) {
             throw new \Exception("Brak numeru rejestracyjnego dla zgłoszenia $appId", 404);
         }
-        $recydywa = \recydywa\getDetailed($application->carInfo->plateId);
+        $recydywa = \recydywa\getDetailed($plateId);
         return $this->renderJson($response, $recydywa);
     }
 

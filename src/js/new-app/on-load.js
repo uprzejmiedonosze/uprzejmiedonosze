@@ -20,12 +20,6 @@ export const initHandlers = (map) => {
     if (el) {
       el.addEventListener("change", function (e) {
         this.classList.remove("error");
-        if (this.id === "plateId") {
-          const plateImage = document.getElementById("plateImage");
-          const recydywa = document.getElementById("recydywa");
-          if (plateImage) plateImage.style.display = "none";
-          if (recydywa) recydywa.style.display = "none";
-        }
         if (this.id === "category") {
           const contextLabel = document.querySelector(".contextImageSection label b");
           if (contextLabel) contextLabel.textContent = e.target.getAttribute("data-contextImage-hint");
