@@ -1,5 +1,4 @@
 import sendApplication, { showButtons } from "../lib/send"
-import { error } from "../lib/toast"
 
 document.addEventListener("DOMContentLoaded", () => {
   if (!document.getElementsByClassName('dziekujemy').length)
@@ -14,7 +13,8 @@ document.addEventListener("DOMContentLoaded", () => {
     // Immediate send instead of setTimeout to avoid race conditions
     // where user closes tab or browser suspends execution
     sendApplication(appId).catch(err => {
-       error(err)
+      // Error toast is already shown by sendApplication, just log here
+      console.error('Send application error:', err)
     })
   } else {
     showButtons()

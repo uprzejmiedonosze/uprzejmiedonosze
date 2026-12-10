@@ -44,15 +44,15 @@ export default class Api {
     return await this.#parseResponse(response)
   }
   
-  async patch(data, headers={}) {
-    return await this.#postOrPatch(data, 'PATCH', headers)
+  async patch(data, headers={}, options={}) {
+    return await this.#postOrPatch(data, 'PATCH', headers, options)
   }
 
   async delete(data, headers={}) {
     return await this.#postOrPatch(data, 'DELETE', headers)
   }
   
-  async #postOrPatch(data, method, headers) {
+  async #postOrPatch(data, method, headers, options={}) {
     const response = await fetch(this.url, {
       headers: {
         'Accept': 'application/json',
@@ -60,7 +60,8 @@ export default class Api {
         ...headers
       },
       method,
-      body: JSON.stringify(data)
+      body: JSON.stringify(data),
+      ...options
     })
     return await this.#parseResponse(response)
   }

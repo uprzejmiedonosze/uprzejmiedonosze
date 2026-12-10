@@ -6,6 +6,9 @@ import { toast, error, message } from './toast'
 import Api from './Api'
 import { appClicked, closeAllApps } from "../sites/my-apps";
 
+let pageHides = 0
+window.addEventListener('pagehide', () => pageHides++)
+
 async function sendApplication(/** @type {string} */ appId) {
   const whatNext = document.querySelector(".whatNext")
   const afterSend = document.querySelector(".afterSend")
@@ -16,10 +19,12 @@ async function sendApplication(/** @type {string} */ appId) {
   if (statusElement) statusElement.classList.add("disabled")
 
   message("Wysyłam...")
+  const pageHidesBefore = pageHides
 
   try {
     const api = new Api(`/api/app/${appId}/send`)
-    const msg = await api.patch()
+    // keepalive: wysyłka dochodzi do serwera, nawet gdy użytkownik od razu przejdzie dalej
+    const msg = await api.patch(undefined, {}, { keepalive: true })
     updateStatus(appId, msg.status)
     toast("Wysłane")
     if (document.querySelector(".dziekujemy")) {
@@ -33,10 +38,16 @@ async function sendApplication(/** @type {string} */ appId) {
     // @ts-ignore
     (typeof ga == 'function') && ga("send", "event", { eventCategory: "js", eventAction: "sendViaAPI" })
   } catch (e) {
+    // Safari przerywa fetch przy zmianie strony ("Load failed"). Po opuszczeniu strony timer
+    // nie odpali albo zobaczy pagehide - wtedy to nie jest błąd do pokazania ani do Sentry.
+    if (e instanceof TypeError) {
+      await new Promise(resolve => setTimeout(resolve, 1000))
+      if (pageHides !== pageHidesBefore) throw e
+    }
     error(e.message)
     if (whatNext) /** @type {HTMLElement} */ (whatNext).style.display = 'none'
     Sentry.captureException(e, {
-      extra: e.message
+      extra: { message: e.message }
     })
     if (afterSend) {
       afterSend.textContent = 'Błąd: ' + e.message;
