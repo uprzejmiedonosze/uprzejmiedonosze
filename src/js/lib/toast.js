@@ -29,8 +29,10 @@ export function toast(msg) {
 export function error(msg) {
     const toast = document.getElementById("toast")
     if (!toast) return
-    // @ts-ignore
-    toast.innerHTML = `<h3>Błąd!</h3>${msg}`
+    // msg may echo request parameters, so it goes in as text, never as HTML
+    const title = document.createElement('h3')
+    title.textContent = 'Błąd!'
+    toast.replaceChildren(title, String(msg))
     toast.classList.add('error')
     show(toast, 10000)
 }

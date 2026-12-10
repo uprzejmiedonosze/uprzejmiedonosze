@@ -15,10 +15,10 @@ permissions:
   pull-requests: write
 
 jobs:
-  # Fast dependency scanning - runs on PRs
+  # Fast dependency scanning - runs on PRs and pushes to main, so fixed alerts close right away
   trivy-scan:
     name: Trivy - Dependency Scanning
-    if: github.event_name == 'pull_request' || github.event_name == 'schedule'
+    if: github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -40,10 +40,10 @@ jobs:
         with:
           sarif_file: 'trivy-results.sarif'
 
-  # SAST security rules - runs on PRs
+  # SAST security rules - runs on PRs and pushes to main
   semgrep-scan:
     name: Semgrep - SAST Analysis
-    if: github.event_name == 'pull_request' || github.event_name == 'schedule'
+    if: github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     container:
       image: semgrep/semgrep:latest

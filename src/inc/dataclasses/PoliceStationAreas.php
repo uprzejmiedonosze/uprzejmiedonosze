@@ -17,7 +17,7 @@ class PoliceStationAreas {
     public function __construct() {
         if (count(PoliceStationAreas::$polygons)) return;
         $policeStations = file_get_contents(__DIR__ . "/../../public/api/config/police-stations.pjson");
-        PoliceStationAreas::$polygons = unserialize($policeStations);
+        PoliceStationAreas::$polygons = unserialize($policeStations, ['allowed_classes' => false]);
     }
 
     public function guess(float $lat, float $lng): string|null {
