@@ -14,6 +14,8 @@ networks:
 # Dev: committed config.dev.php (mounted into webapp/builder) + optional services/.env.dev for extras.
 x-app-env: &app-env
   APP_ENV: ${APP_ENV:-prod}
+  # Nazwa wydania w Sentry, ustawiana przez scripts/deploy.sh
+  SENTRY_RELEASE: ${SENTRY_RELEASE:-}
   # HMAC key of the user pseudonym in logs (Logger.php: logUserId, tools/inspect.sh). Same on prod and shadow.
   LOG_PSEUDONYM_KEY: ${LOG_PSEUDONYM_KEY:-}
   # W1 (src/inc/UserKeys.php): USER_KEYS=1 włącza klucze użytkowników z Firestore; MIGRATION_KEY (32 B, base64)

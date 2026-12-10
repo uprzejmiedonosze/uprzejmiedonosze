@@ -271,6 +271,8 @@ foreach (['HOST' => 'uprzejmiedonosze.net', 'HTTPS' => 'https', 'TWIG_HASH' => '
     if (!defined($_name)) define($_name, $_default);
 unset($_name, $_default);
 unset($_appHost);
+// Nazwa wydania w Sentry (scripts/deploy.sh, tylko prod); pusta poza produkcją.
+define('SENTRY_RELEASE', getenv('SENTRY_RELEASE') ?: '');
 define('ROOT',     getenv('APP_ROOT') ?: '/var/www/' . HOST . '/');
 define('BASE_URL', HTTPS . '://' . HOST . '/');
 

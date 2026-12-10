@@ -178,7 +178,7 @@
     {% include('_chat-widget.html.twig') %}
     {% endif %}
     {% block jsIncludes %}
-    <script src="/js/index3.js?{{ JS_HASH }}" user-number="{{ config.userNumber ?? 0 }}"></script>
+    <script src="/js/index3.js?{{ JS_HASH }}" user-number="{{ config.userNumber ?? 0 }}" sentry-release="{{ constant('SENTRY_RELEASE') }}"></script>
     {% endblock %}
     </body>
 </html>

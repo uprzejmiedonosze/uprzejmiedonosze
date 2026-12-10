@@ -1,7 +1,9 @@
 import * as Sentry from "@sentry/browser"
 
 if (!window.location.hostname.includes('staging')) {
+  const currentScript = document.currentScript
   Sentry.init({
+    release: currentScript?.getAttribute("sentry-release") || undefined,
     dsn: "https://66b5f54d37b1474daf0d95059e69c0b2@o929176.ingest.us.sentry.io/5878019",
     tracesSampleRate: 0.1,
     integrations: [
@@ -25,7 +27,6 @@ if (!window.location.hostname.includes('staging')) {
   });
 
   Sentry.setTag("environment", window.location.hostname);
-  const currentScript = document.currentScript
   const userNumber = currentScript?.getAttribute("user-number") ?? 0
   Sentry.setTag("userNumber", userNumber)
 

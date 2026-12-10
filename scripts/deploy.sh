@@ -42,6 +42,8 @@ exec 9>".deploy.lock"
 flock 9
 
 export IMAGE_TAG="${ENV}-${TAG}"
+# The release name scripts/sentry-release.sh creates in Sentry; the browser SDK reports it (prod only).
+if [[ "${ENV}" == "prod" ]]; then export SENTRY_RELEASE="prod_${TAG}"; fi
 ENV_FILE="services/.env.${ENV}"
 [[ -f "${ENV_FILE}" ]] || { echo "ERROR: ${ENV_FILE} not found" >&2; exit 1; }
 
