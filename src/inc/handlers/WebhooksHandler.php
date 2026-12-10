@@ -53,10 +53,12 @@ class WebhooksHandler extends AbstractHandler {
                 ));
             }
 
-            \webhook\add($id, $event);
+            // nothing is stored before the signature is checked
             try {
                 $this->verify($request);
+                \webhook\add($id, $event);
             } catch (RejectSilentlyWebhookException $e) {
+                \webhook\add($id, $event);
                 \webhook\mark($id, $e->getMessage());
                 return $this->renderJson($response, array(
                     "type" => $e->getMessage(),
@@ -187,18 +189,25 @@ class WebhooksHandler extends AbstractHandler {
             throw new HttpForbiddenException($psrRequest, 'Payload is malformed.');
         }
 
+        $this->validateSignature($content['signature']);
+
         if (!isset($content['event-data']['user-variables']['appid'])) {
             throw new RejectSilentlyWebhookException('Missing app-id');
         }
-
-        $this->validateSignature($content['signature']);
     }
 
     private function validateSignature(array $signature): void {
         // see https://documentation.mailgun.com/en/latest/user_manual.html#webhooks-1
-        if (!hash_equals($signature['signature'], hash_hmac('sha256', $signature['timestamp'].$signature['token'], MAILER_WEBHOOK_SECRET))) {
+        if (!self::isSignatureValid($signature, MAILER_WEBHOOK_SECRET)) {
             throw new RejectWebhookException('Signature is wrong.');
         }
+    }
+
+    /** Without a secret anyone could compute the HMAC, so nothing is valid then. */
+    public static function isSignatureValid(array $signature, string $secret): bool {
+        if ($secret === '') return false;
+        $expected = hash_hmac('sha256', $signature['timestamp'].$signature['token'], $secret);
+        return is_string($signature['signature']) && hash_equals($expected, $signature['signature']);
     }
 }
 

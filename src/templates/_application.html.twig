@@ -130,7 +130,7 @@
                 <li class="delivery-status-{{ comment.status ?? 'ok' }}">
                     <span class="status-dot {{ comment.status ?? 'ok' }}"></span>
                     {{ date|date('d.m.Y H:i') }} <b>{{ comment.source }}</b>:
-                    {{ comment.comment | raw }}
+                    {{ comment.comment }}
                 </li>
             {% endfor %}
             </ul>

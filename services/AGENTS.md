@@ -114,6 +114,9 @@ staging `cdn2stg/`, prod `cdn2/` na serwerze, synchronizowane do Backblaze B2. P
   potem `curl -H "Cookie: UDSESSIONID=<wartość z cypress/support/commands.js>" http://localhost/app`.
 - Weryfikacja zmian UI: `curl` na lokalny docker; wizualną weryfikację robi użytkownik.
 
+- **Webhooki Mailguna:** przy pustym `MAILER_WEBHOOK_SECRET` (domyślnie w dev) aplikacja odrzuca wszystkie – ustaw
+  sekret, jeśli chcesz je testować.
+
 ## Logowanie
 
 Szczegóły i uzasadnienie: [ADR 0002](../docs/adr/0002-logging-via-journald.md). W skrócie: `webapp-srv`,

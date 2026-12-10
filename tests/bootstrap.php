@@ -18,6 +18,9 @@ if (!defined('OAUTH_PRIVATE_KEY') && function_exists('openssl_pkey_new')) {
     }
 }
 
+// webhooks are refused without a secret; tests sign their events with this one
+if (!defined('MAILER_WEBHOOK_SECRET')) define('MAILER_WEBHOOK_SECRET', 'phpunit-webhook-secret');
+
 require(__DIR__ . '/../export/inc/include.php');
 require(__DIR__ . '/../export/inc/Twig.php');
 require(__DIR__ . '/../export/inc/Wiki.php');

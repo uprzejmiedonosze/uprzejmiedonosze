@@ -21,7 +21,7 @@ function mark(string $id, ?string $reason=null): void {
 }
 
 function get(string $id): ?array {
-    return json_decode(\store\get(TABLE, $id), true);
+    return json_decode(\store\get(TABLE, $id) ?? '', true);
 }
 
 function isProcessed(string $id): bool {
