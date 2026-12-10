@@ -21,6 +21,9 @@ if (!defined('OAUTH_PRIVATE_KEY') && function_exists('openssl_pkey_new')) {
 // webhooks are refused without a secret; tests sign their events with this one
 if (!defined('MAILER_WEBHOOK_SECRET')) define('MAILER_WEBHOOK_SECRET', 'phpunit-webhook-secret');
 
+// a non-empty domain, so CORS tests can tell the allowed host from its subdomains
+if (!defined('CORS_ALLOWED_DOMAIN')) define('CORS_ALLOWED_DOMAIN', 'allowed.example');
+
 require(__DIR__ . '/../export/inc/include.php');
 require(__DIR__ . '/../export/inc/Twig.php');
 require(__DIR__ . '/../export/inc/Wiki.php');

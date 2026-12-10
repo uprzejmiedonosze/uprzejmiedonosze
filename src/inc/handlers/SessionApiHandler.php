@@ -191,6 +191,11 @@ class SessionApiHandler extends AbstractHandler {
             // The SessionMiddleware no longer resets sessions on /login.html if already logged in.
             log_info("Session user switch: " . logUserId($_SESSION['user_email'] ?? null) . " -> " . logUserId($firebaseUser['user_email']), true);
             resetSession();
+        } elseif ($sessionUserId === null && session_status() === PHP_SESSION_ACTIVE) {
+            // Login raises privileges: drop the anonymous session ID, which may have been
+            // planted by someone else (fixation). Data stays. Google One Tap gets here from
+            // any page, without the reset that /login.html does.
+            session_regenerate_id(true);
         }
 
         $_SESSION['user_email'] = $firebaseUser['user_email'];

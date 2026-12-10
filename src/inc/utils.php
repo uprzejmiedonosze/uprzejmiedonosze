@@ -146,7 +146,8 @@ function __domainUsesGoogleMail(string $domain) { // unused
 
 /**
  * Get the appropriate CORS origin header value based on request origin
- * Supports exact domain match and wildcard subdomain matching (*.domain.com)
+ * Exact domain match only: responses carry credentials, and subdomains (wiki, staging…)
+ * are same-site, so SameSite=Lax would not protect the user from a script running there.
  *
  * @param \Psr\Http\Message\ServerRequestInterface $request The PSR-7 request object
  * @return string|null The allowed origin, or null if origin not allowed
@@ -165,9 +166,6 @@ function getCorsOrigin(\Psr\Http\Message\ServerRequestInterface $request): ?stri
     $allowedDomain = CORS_ALLOWED_DOMAIN;
 
     if ($originHost === $allowedDomain)
-        return $origin;
-
-    if (str_ends_with($originHost, '.' . $allowedDomain))
         return $origin;
 
     // failsafe to allow localhost and 127.0.0.1
