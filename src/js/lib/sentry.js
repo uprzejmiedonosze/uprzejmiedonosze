@@ -16,6 +16,7 @@ if (!window.location.hostname.includes('staging')) {
       /pagead\/js/i, // Google Adsense
       /graph\.facebook\.com/i, // Facebook flakiness
       /connect\.facebook\.net\/en_US\/all\.js/i, // Facebook blocked
+      /accounts\.google\.com\/gsi\//i, // Google One Tap
       /eatdifferent\.com\.woopra-ns\.com/i, // Woopra flakiness
       /static\.woopra\.com\/js\/woopra\.js/i, // Woopra flakiness
       /extensions\//i, // Chrome extensions

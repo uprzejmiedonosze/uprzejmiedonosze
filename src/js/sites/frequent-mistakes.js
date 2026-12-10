@@ -23,6 +23,8 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   cardsContainers.forEach(container => {
+    // pojedyncze zdjęcie nie ma czego przewijać (i nie ma strzałek)
+    if (container.querySelectorAll("figure").length < 2) return
     setClasses({ target: container });
     container.addEventListener("scroll", setClasses);
 

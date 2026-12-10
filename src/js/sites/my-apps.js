@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/browser";
 import { setStatus } from "../lib/status"
 import Api from '../lib/Api'
 import delay from "../lib/delay";
@@ -130,6 +131,14 @@ export function closeAllApps() {
 }
 
 /**
+ * Zerwane połączenie (TypeError z fetch) to nie błąd aplikacji, nie wysyłamy go do Sentry.
+ * @param {unknown} e
+ */
+function reportUnlessOffline(e) {
+  if (!(e instanceof TypeError)) Sentry.captureException(e)
+}
+
+/**
  * @param {HTMLElement|null} target
  */
 export async function appClicked(target) {
@@ -148,7 +157,17 @@ export async function appClicked(target) {
   appDetailsDiv.innerHTML = '<div class="loader"></div>'
 
   const api = new Api(`/app/partial/${appId}`)
-  const appDetails = await api.getHtml()
+  let appDetails
+  try {
+    appDetails = await api.getHtml()
+  } catch (e) {
+    target.classList.remove("expanded")
+    // @ts-ignore
+    appDetailsDiv.innerHTML = ""
+    error('Nie udało się pobrać zgłoszenia. Sprawdź połączenie i spróbuj ponownie.')
+    reportUnlessOffline(e)
+    return
+  }
   location.hash = `#${appId}`
   // @ts-ignore
   appDetailsDiv.innerHTML = appDetails
@@ -186,8 +205,14 @@ export async function appClicked(target) {
       if (recydywaContent) recydywaContent.innerHTML = '<div class="loader"></div>'
       if (recydywaElement) recydywaElement.style.display = 'block'
       const api = new Api(`/app/recydywa/partial/${plateId}`)
-      const recydywa = await api.getHtml()
-      if (recydywaContent) recydywaContent.innerHTML = recydywa
+      try {
+        const recydywa = await api.getHtml()
+        if (recydywaContent) recydywaContent.innerHTML = recydywa
+      } catch (e) {
+        if (recydywaElement) recydywaElement.style.display = 'none'
+        error('Nie udało się pobrać listy zgłoszeń. Sprawdź połączenie i spróbuj ponownie.')
+        reportUnlessOffline(e)
+      }
     })
   })
 
