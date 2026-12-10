@@ -27,6 +27,15 @@ const JPEG_QUALITY = 85;
 const MAX_IMAGE_UPLOAD_BYTES = 3 * 1_048_576;
 
 /**
+ * Nagranie do zgłoszenia (POST /api/rest/app/{id}/video; wymagane w kategoriach Category::requiresVideo()). Aplikacja nagrywa tak, żeby plik zmieścił się
+ * w limicie (../uprzejmiedonosze-pro/src/lib/adHoc.ts). Nagranie trafia na B2, a mail do KWP zawiera link do niego
+ * (Application::getVideoUrl()), nie załącznik. Podnosząc limit, podnieś też post_max_size
+ * (services/webapp/Dockerfile) i client_max_body_size (services/webapp/nginx.conf).
+ */
+const MAX_VIDEO_UPLOAD_BYTES = 15 * 1_048_576;
+const VIDEO_TYPES = ['video/mp4' => 'mp4', 'video/quicktime' => 'mov', 'video/3gpp' => '3gp'];
+
+/**
  * @SuppressWarnings(PHPMD.ExcessiveParameterList)
  */
 function updateApplication(
@@ -51,9 +60,22 @@ function updateApplication(
         throw new ForbiddenException("Zgłoszenie '{$application->id}' w stanie '{$application->status}' nie może być aktualizowane");
     }
 
+    /** @var array<int, Category> $CATEGORIES */
+    global $CATEGORIES;
+    if (!isset($CATEGORIES[$category]))
+        throw new \ValidationException('category', 'Wybierz rodzaj wykroczenia z listy');
+    // hałas i drift: tylko z nagraniem; adresata narzuca Category::recipientPolicy() (Application::guessSMData() wybiera skrzynkę)
+    $videoCategory = $CATEGORIES[$category]->requiresVideo();
+    $policy = $CATEGORIES[$category]->recipientPolicy();
+
     if (!$application->hasRequiredImages()) {
         throw new NotSendableException("Zgłoszenie '{$application->id}' nie posiada wymaganych zdjęć");
     }
+    if ($videoCategory && !$application->hasVideo())
+        throw new \ValidationException('video', 'Dołącz nagranie – to wykroczenie zgłaszamy tylko z filmem');
+    // z nagraniem: najwyżej dwa zdjęcia (kontekst + auto); trzecie zastępuje film
+    if ($application->hasVideo() && isset($application->thirdImage->url))
+        throw new \ValidationException('images', 'Do zgłoszenia z nagraniem dołącz najwyżej dwa zdjęcia – usuń trzecie');
 
     // Server-side mirror of the web form checks (src/js/new-app/validate-form.js,
     // lib/validation.js), so every client (web, REST/mobile) gets the same rules.
@@ -116,13 +138,16 @@ function updateApplication(
         \user\save($user);
     }
 
+    // hałas/drift z nagraniem = zawsze wojewódzka skrzynka SAD (Application::guessSMData() wybiera ją po kategorii);
+    // po updateUserData(), które przywraca preferencję konta
+    if ($policy === \Category::POLICY_VOIVODESHIP)
+        $application->stopAgresji = true;
+
     /** @var \SM|\StopAgresji $sm */
     $sm = $application->guessSMData(true); // stores sm city inside the object
 
-    /** @var array<int, Category> $CATEGORIES */
-    global $CATEGORIES;
-    $application->stopAgresjiForced = false;
-    if ($CATEGORIES[$category]->isStopAgresjiOnly() && !$sm->isPolice()) {
+    $application->stopAgresjiForced = $policy === \Category::POLICY_VOIVODESHIP;
+    if ($CATEGORIES[$category]->forcesPolice() && !$sm->isPolice()) {
         $application->stopAgresji = true;
         $application->stopAgresjiForced = true;
         $application->guessSMData(true);
@@ -545,13 +570,102 @@ function removeApplicationImage(Application $app, string $imageId): Application 
     return $app;
 }
 
+/**
+ * Nagranie z multipartu (pole `video`) → plik tymczasowy. Typ sprawdzany po zawartości (finfo), nie po nagłówku klienta.
+ * @return array{path: string, mime: string}
+ * @throws MissingParamException brak pliku; \ValidationException za duży / nieobsługiwany format
+ */
+function videoUploadFromRequest(ServerRequestInterface $request): array {
+    $file = $request->getUploadedFiles()['video'] ?? null;
+    if ($file && in_array($file->getError(), [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true))
+        throw new \ValidationException('video', 'Nagranie jest za duże (limit ' . (MAX_VIDEO_UPLOAD_BYTES / 1_048_576) . ' MB) – nagraj krótszy film');
+    if (!$file || $file->getError() !== UPLOAD_ERR_OK)
+        throw new MissingParamException('video');
+    if ((int)$file->getSize() > MAX_VIDEO_UPLOAD_BYTES)
+        throw new \ValidationException('video', 'Nagranie jest za duże (limit ' . (MAX_VIDEO_UPLOAD_BYTES / 1_048_576) . ' MB) – nagraj krótszy film');
+
+    // kopia strumienia zamiast moveTo(): działa tak samo dla uploadu z SAPI i dla strumienia (testy), bez wczytywania
+    // całego pliku do pamięci
+    $tmp = tempnam(sys_get_temp_dir(), 'udvideo');
+    $out = fopen($tmp, 'wb');
+    $stream = $file->getStream();
+    if ($stream->isSeekable()) $stream->rewind();
+    while (!$stream->eof())
+        fwrite($out, $stream->read(1_048_576));
+    fclose($out);
+    $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($tmp) ?: '';
+    if (!isset(VIDEO_TYPES[$mime])) {
+        @unlink($tmp); // nosemgrep: php.lang.security.unlink-use.unlink-use
+        throw new \ValidationException('video', "Nieobsługiwany format nagrania ($mime) – wyślij film MP4");
+    }
+    return ['path' => $tmp, 'mime' => $mime];
+}
+
+/**
+ * Dołącza nagranie do szkicu zgłoszenia (`video` = {url, mime, size}); poprzednie nagranie jest usuwane.
+ * Plik leży obok zdjęć (`<cdn>/<user>/<appId>,vi.mp4`) i od razu trafia do B2; mail zawiera link do niego.
+ * Zawsze sprząta plik tymczasowy.
+ * @throws Exception 403 nie właściciel / zgłoszenie nieedytowalne, 500 zapis pliku
+ */
+function attachVideo(string $appId, string $tmpPath, string $mime, User $user): Application {
+    try {
+        return \semaphore\withLock($appId, "video", function () use ($appId, $tmpPath, $mime, $user) {
+            $application = \app\get($appId);
+            if ($application->email !== $user->getEmail())
+                throw new Exception("Nie posiadasz zgłoszenia o ID $appId", 403);
+            if (!$application->isEditable())
+                throw new Exception("Zgłoszenie $appId nie może być edytowane", 403);
+            if ($application->hasVideo())
+                removeApplicationVideo($application);
+
+            $baseDir = \storage\cdnPrefix() . '/' . $application->getUserNumber();
+            if (!file_exists(ROOT . $baseDir))
+                mkdir(ROOT . $baseDir, 0755, true);
+            $key = "$baseDir/{$application->id},vi." . VIDEO_TYPES[$mime];
+            if (!rename($tmpPath, ROOT . $key))
+                throw new Exception('Nie udało się zapisać nagrania', 500);
+            @chmod(ROOT . $key, 0644);
+
+            $application->video = new stdClass();
+            $application->video->url = $key;
+            $application->video->mime = $mime;
+            $application->video->size = filesize(ROOT . $key);
+            // od razu do B2: mail zawiera link do nagrania, a nie załącznik. Kopia lokalna zostaje do syncToS3() (nginx serwuje
+            // najpierw z dysku, potem przez proxy z B2 – link działa w obu przypadkach). Nieudany upload ponowi syncToS3().
+            if (\storage\isEnabled() && !\storage\upload(ROOT . $key, $key))
+                log_error("Nie udało się wysłać nagrania {$application->id} do B2 – zostaje lokalnie do syncToS3()");
+            if (!empty($application->smCity))
+                $application->guessSMData(true); // film zmienia adresata po stronie Policji
+            return \app\save($application);
+        });
+    } finally {
+        if (file_exists($tmpPath))
+            @unlink($tmpPath); // nosemgrep: php.lang.security.unlink-use.unlink-use
+    }
+}
+
+/**
+ * Usuwa nagranie zgłoszenia (plik lokalny i kopię w B2). Does NOT save.
+ */
+function removeApplicationVideo(Application $app): Application {
+    if (!$app->hasVideo())
+        return $app;
+    $allowedBase = realpath(ROOT . \storage\cdnPrefix());
+    $file = realpath(ROOT . $app->video->url);
+    if ($file && $allowedBase && str_starts_with($file, $allowedBase . '/'))
+        @unlink($file); // nosemgrep: php.lang.security.unlink-use.unlink-use
+    \storage\delete($app->video->url);
+    unset($app->video);
+    return $app;
+}
+
 
 /**
  * Who the report will go to: shared by every REST response that returns an
  * application, so clients don't need the SM/Policja resolution logic
  * (web: _application-short-details.html.twig, nowe-zgloszenie `#unitToggle`).
  *
- * @return array{key: ?string, name: string, shortName: string, isPolice: bool, automated: bool, unknown: bool, stopAgresjiForced: bool}|null
+ * @return array{key: ?string, name: string, shortName: string, isPolice: bool, automated: bool, unknown: bool, stopAgresjiForced: bool, policy: string}|null
  */
 function recipientData(Application $application): ?array {
     try {
@@ -564,6 +678,7 @@ function recipientData(Application $application): ?array {
             'automated' => $sm->automated(),
             'unknown' => $sm->unknown(),
             'stopAgresjiForced' => (bool)($application->stopAgresjiForced ?? false),
+            'policy' => $application->recipientPolicy(), // sm | police | voivodeship – co narzuca kategoria (Category::recipientPolicy())
         ];
     } catch (\Throwable $e) {
         return null; // never break a listing because of an unresolvable SM
@@ -785,9 +900,15 @@ function confirmationData(Application $application): array {
         // category formal text + extensions + the user's comment (plain text; the web only turns URLs into links)
         'body' => trim($application->getCategory()->formal . ' ' . $application->getExtensionsText()
             . ' ' . ($application->userComment ?? '')),
-        'witness' => $witness
-            ? mb_convert_case($bylas, MB_CASE_TITLE_SIMPLE) . ' świadkiem parkowania.'
-            : "Nie $bylas świadkiem parkowania.",
+        // tylko kategorie parkingowe mówią o świadku parkowania; hałas/drift (z nagraniem) zgłasza naoczny świadek zdarzenia
+        'witness' => !$application->isParkingCategory()
+            ? ($application->isVideoCategory() ? mb_convert_case($bylas, MB_CASE_TITLE_SIMPLE) . ' naocznym świadkiem zdarzenia.' : '')
+            : ($witness
+                ? mb_convert_case($bylas, MB_CASE_TITLE_SIMPLE) . ' świadkiem parkowania.'
+                : "Nie $bylas świadkiem parkowania."),
+        // nagranie: link do niego trafia do maila (null = brak)
+        'video' => $application->hasVideo()
+            ? ['size' => (int)($application->video->size ?? 0), 'mime' => $application->video->mime ?? null, 'url' => $application->getVideoUrl()] : null,
         'shortAddress' => $application->getShortAddress(),
         'plateId' => $application->carInfo->plateId ?? null,
         // the vehicle frame is only drawn when the plate on the photo is the one the user confirmed
@@ -811,7 +932,7 @@ function confirmationData(Application $application): array {
 
 /**
  * 426 dla appki mobilnej, którą trzeba zaktualizować (ekran „Zaktualizuj” + storeUrl z app.json):
- * za stary kontrakt (X-UD-Schema < VISION_SCHEMA) albo stara appka bez klucza danych przy koncie z kluczem (W1).
+ * za stary kontrakt (X-UD-Schema < API_SCHEMA) albo stara appka bez klucza danych przy koncie z kluczem (W1).
  */
 function clientUpgradeResponse(\Psr\Http\Message\ServerRequestInterface $request, int $serverSchema): \Psr\Http\Message\ResponseInterface {
     $cfg = [];

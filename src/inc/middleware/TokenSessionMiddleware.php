@@ -69,7 +69,7 @@ class TokenSessionMiddleware implements MiddlewareInterface {
             return self::error(401, 'To połączenie MCP pochodzi sprzed zmiany szyfrowania danych – połącz aplikację z Uprzejmie Donoszę ponownie.');
         }
         if (!$presented) {
-            return clientUpgradeResponse($request, \vision\VISION_SCHEMA); // appka sprzed W1
+            return clientUpgradeResponse($request, API_SCHEMA); // appka sprzed W1
         }
         return self::error(403, (new \userkey\InvalidKeyException())->getMessage(), ['keyRequired' => true]);
     }

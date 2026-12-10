@@ -401,11 +401,21 @@ class Application extends JSONObject implements \JsonSerializable {
 
         // can update
         if ($this->stopAgresji()) {
-            $this->smCity = \StopAgresji::guess($this->address);
+            $this->smCity = $this->guessPoliceKey();
             return \SM::resolve($this->smCity, true);
         }
         $this->smCity = \SM::guess($this->address);
         return \SM::resolve($this->smCity, false);
+    }
+
+    /**
+     * Klucz jednostki Policji dla adresu zgłoszenia: z nagraniem (każda kategoria) oraz dla hałasu i driftu
+     * wojewódzka skrzynka SAD, w pozostałych przypadkach komisariat (a gdy go nie ma, też skrzynka wojewódzka).
+     */
+    public function guessPoliceKey(): string {
+        return $this->hasVideo() || $this->recipientPolicy() === \Category::POLICY_VOIVODESHIP
+            ? \StopAgresji::guessVoivodeship($this->address)
+            : \StopAgresji::guess($this->address);
     }
 
     public function hasAPI(): bool{
@@ -655,8 +665,52 @@ class Application extends JSONObject implements \JsonSerializable {
         return isset($this->number);
     }
 
+    /**
+     * Każde zgłoszenie ma zdjęcie kontekstu i auta – także to z nagraniem (aplikacja robi je z klatki filmu z tablicą).
+     */
     public function hasRequiredImages(): bool {
         return isset($this->contextImage->url) && isset($this->carImage->url);
+    }
+
+    /**
+     * Kategoria wymagająca nagrania (hałas, drift – Category::requiresVideo()).
+     * @SuppressWarnings(PHPMD.CamelCaseVariableName)
+     */
+    public function isVideoCategory(): bool {
+        global $CATEGORIES;
+        return isset($this->category) && isset($CATEGORIES[$this->category]) && $CATEGORIES[$this->category]->requiresVideo();
+    }
+
+    /**
+     * Adresat narzucony przez kategorię (Category::recipientPolicy()); `sm` także wtedy, gdy kategorii jeszcze nie wybrano.
+     * @SuppressWarnings(PHPMD.CamelCaseVariableName)
+     */
+    public function recipientPolicy(): string {
+        global $CATEGORIES;
+        return isset($this->category) && isset($CATEGORIES[$this->category])
+            ? $CATEGORIES[$this->category]->recipientPolicy()
+            : \Category::POLICY_SM;
+    }
+
+    /** Czy zgłoszenie dotyczy parkowania (wtedy treść wspomina o świadku momentu parkowania i zdjęciach). */
+    public function isParkingCategory(): bool {
+        return !isset($this->category) || $this->getCategory()->isParking();
+    }
+
+    public function hasVideo(): bool {
+        return isset($this->video->url);
+    }
+
+    /**
+     * Publiczny link do nagrania zgłoszenia – wysyłany w treści maila zamiast załącznika. Ten sam mechanizm co
+     * zdjęcia: nginx (/cdn2/) serwuje plik z dysku, a po syncToS3() przez proxy z B2, więc adres się nie zmienia.
+     */
+    public function getVideoUrl(): ?string {
+        return $this->hasVideo() ? BASE_URL . $this->video->url : null;
+    }
+
+    public function hasAnyImage(): bool {
+        return isset($this->contextImage->url) || isset($this->carImage->url) || isset($this->thirdImage->url);
     }
 
     public function getFirstName(){
@@ -979,7 +1033,9 @@ class Application extends JSONObject implements \JsonSerializable {
      * No-op when S3 storage is not enabled.
      */
     public function syncToS3(): void {
-        if (!\storage\isEnabled() || !isset($this->carImage->url)) return;
+        // nagranie leży pod tym samym prefiksem co zdjęcia (fallback, gdyby zgłoszenie miało samo nagranie)
+        $baseKey = $this->carImage->url ?? $this->video->url ?? null;
+        if (!\storage\isEnabled() || $baseKey === null) return;
 
         // Prevent parallel sync for the same app using a non-blocking semaphore.
         $semKey = "syncToS3:{$this->id}";
@@ -988,7 +1044,7 @@ class Application extends JSONObject implements \JsonSerializable {
         try {
             // carImage->url is like "cdn2/123/abc,ca.jpg".
             // strtok gives us "cdn2/123/abc", which is the perfect base for glob.
-            $basePath = strtok($this->carImage->url, ',');
+            $basePath = strtok($baseKey, ',');
             if (strpbrk($basePath, '*?[') !== false) return;
             $pattern  = ROOT . $basePath . '*';
             $files    = glob($pattern);

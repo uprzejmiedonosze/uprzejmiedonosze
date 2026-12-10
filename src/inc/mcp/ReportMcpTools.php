@@ -268,7 +268,10 @@ final class ReportMcpTools {
      * @return list<string>
      */
     public static function sortedCategoryIds(array $categories): array {
-        $ids = array_keys($categories);
+        // bez kategorii wymagających nagrania (hałas, drift – film dołącza tylko aplikacja mobilna) i bez schowanych
+        // (mają tytuł, ale żadnej grupy: stan techniczny 27–30)
+        $ids = array_keys(array_filter($categories, fn($c) => !($c instanceof \Category)
+            || (!$c->requiresVideo() && !(isset($c->title) && empty($c->groups)))));
         sort($ids, SORT_NUMERIC);
         return $ids;
     }
@@ -554,11 +557,11 @@ final class ReportMcpTools {
         if (!empty($draft->address->city)) {
             $resolvedUnit = $draft->guessSMData(true); // stores smCity
         }
-        // stopAgresjiOnly categories force the report to the police, exactly
+        // categories that force the police (Category::forcesPolice()) force the report to the police, exactly
         // like API::updateApplication (the editor disables the SM radio).
         // Enforced even when the address couldn't be resolved: such a report
         // can never go to the city guard, so it must default to the police.
-        if ($category !== null && $CATEGORIES[$category]->isStopAgresjiOnly() && (!$resolvedUnit || !$resolvedUnit->isPolice())) {
+        if ($category !== null && $CATEGORIES[$category]->forcesPolice() && (!$resolvedUnit || !$resolvedUnit->isPolice())) {
             $draft->stopAgresji = true;
             $draft->stopAgresjiForced = true;
             if (!empty($draft->address->city)) {
@@ -640,7 +643,7 @@ final class ReportMcpTools {
      * Reverse geocoder override for tests (Nominatim is a plain function and
      * cannot be stubbed). Defaults to \geo\Nominatim — the same endpoint the
      * web form calls. Returns the Nominatim response shape:
-     * ['address' => [...], 'sm' => \SM, 'sa' => \SM], or null on failure.
+     * ['address' => [...], 'sm' => \SM, 'sa' => \SM, 'saVoivodeship' => \SM], or null on failure.
      *
      * @var callable(float,float): array|null
      */
@@ -750,7 +753,7 @@ final class ReportMcpTools {
         };
         return [
             'sm' => $summarize(\SM::guess($application->address), false),
-            'police' => $summarize(\StopAgresji::guess($application->address), true),
+            'police' => $summarize($application->guessPoliceKey(), true),
         ];
     }
 

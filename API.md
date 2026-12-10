@@ -4,16 +4,18 @@
 
 ## Kontrakt API a aplikacja mobilna (wymuszenie aktualizacji)
 
-Kontrakt jest wersjonowany numerem `VISION_SCHEMA` (`src/inc/integrations/VisionSchema.php`) = `SCHEMA` w appce (`src/lib/vision.ts`);
+Kontrakt jest wersjonowany numerem `API_SCHEMA` (`src/inc/config.php`; do 11 jako `VISION_SCHEMA`) = `API_SCHEMA` w appce (`src/lib/apiSchema.ts`);
 podbijamy go przy każdej zmianie kontraktu. Aplikacja wysyła w każdym żądaniu `X-UD-Schema: <SCHEMA>` (oraz informacyjnie
 `X-UD-Client: pro/<wersja> (<build>; <ios|android>)`). **Kompatybilność jest tylko „w dół”:** klient ze schematem równym lub
-wyższym niż backend działa (nowa appka ze starszym backendem – OK), a klient ze schematem **niższym** niż `VISION_SCHEMA` backendu
+wyższym niż backend działa (nowa appka ze starszym backendem – OK), a klient ze schematem **niższym** niż `API_SCHEMA` backendu
 (np. appka 7, backend 8) dostaje na każdym `/api/rest/*` **426** z `{error, status, schema, serverSchema, storeUrl}` i pokazuje
 blokujący ekran „Zaktualizuj”. Żądania bez nagłówka (web, MCP) nie są ograniczane.
 Decyzję podejmuje wyłącznie backend – appka nie porównuje wersji u siebie, tylko reaguje na 426 (pierwsze żądanie po starcie to
 `POST /api/verify-token`, więc blokada pojawia się od razu). `/api/config/app.json` (publiczny) służy już tylko do miękkiej zachęty:
 `latestVersion` (wersja appki, per platforma) i `storeUrl`. **Kolejność wdrożenia zmiany kontraktu:** podbić `SCHEMA` w appce → nowy build
-w sklepach → dopiero potem backend z podbitym `VISION_SCHEMA` (od tej chwili starsze appki są blokowane).
+w sklepach → dopiero potem backend z podbitym `API_SCHEMA` (od tej chwili starsze appki są blokowane).
+W drugą stronę: każda odpowiedź `/api/rest/*` niesie nagłówek **`X-UD-Server-Schema: <API_SCHEMA>`** (od 11; brak = starszy backend).
+Nowsza appka chowa po nim funkcje, których backend jeszcze nie ma – np. film w zgłoszeniu wymaga schematu serwera ≥ 11.
 
 ## Autoryzacja (`Authorization: Bearer <Firebase ID token>`)
 
@@ -127,7 +129,11 @@ GET params:
 Requires authorization.
 
 All application endpoints return the application JSON plus a derived `recipient` object
-(`{key, name, shortName, isPolice, automated, unknown, stopAgresjiForced}`) — who the report goes to.
+(`{key, name, shortName, isPolice, automated, unknown, stopAgresjiForced, policy}`) — who the report goes to.
+`policy` is what the category imposes (`Category::recipientPolicy()`): `sm` (user's choice), `police` (Stop Agresji: nearest
+station, else the voivodeship mailbox) or `voivodeship` (noise/drift: always the voivodeship „Stop agresji drogowej” mailbox).
+A report with a video that goes to the police (`stopAgresji`) is always sent to the voivodeship mailbox, whatever the category
+(`policy` stays what the category says). Attaching or removing the video re-resolves the recipient of a saved report.
 `GET /api/rest/user/apps` returns `recipient` for every item too. Errors are `{error, status}`;
 validation errors (HTTP 422) also carry `field` (`plateId`, `address`, `datetime`, `comment`,
 `status`, `images`). These endpoints share their implementation (`src/inc/API.php`) with the
@@ -152,7 +158,16 @@ Returns application data by id.
 ### POST `/api/rest/app/{appId}`
 
 Saves the report form (web: "Dalej" → `/app/confirm`); status becomes `ready`. Requires both
-photos to be uploaded already (otherwise 409).
+photos to be uploaded already (otherwise 409) — also with a video (the app makes the photos from a video frame showing
+the plate).
+
+Category rules (422 with `field`):
+
+  * unknown category → `category`
+  * `requiresVideo` category (31 noise, 32 drift) without a video → `video`; such a report always goes to the voivodeship
+    „Stop agresji drogowej” mailbox (never a local police station or SM), `stopAgresji` is ignored. The web form and MCP
+    don't offer these categories (they can't attach a video).
+  * a video together with a third photo (`thirdImage`) → `images` (with a video: at most two photos)
 
 POST params (JSON body):
 
@@ -165,7 +180,7 @@ POST params (JSON body):
   * `datetime` — not in the future
   * `comment` (optional, default ''; required for category 0)
   * `category`
-  * `witness` (optional bool, default false)
+  * `witness` (optional bool, default false) — clients send `true`, with the checkbox locked, for a report with a video
   * `extensions` (optional) — array `[6, 7]` or comma-separated string `"6,7"`
   * `stopAgresji` (optional) — `"SA"` (Policja) / `"SM"`, or bool; remembered as the account default
 
@@ -271,11 +286,23 @@ crop. The UD Pro app cuts it from the full-resolution original (the server only 
 
 Removes `contextImage` | `carImage` | `thirdImage` (e.g. to replace a photo or drop the optional third one).
 
+### POST `/api/rest/app/{appId}/video`
+
+Attaches a video to a draft (any category; multipart, field `video`; MP4/MOV/3GP checked by content, max 15 MB —
+`MAX_VIDEO_UPLOAD_BYTES` in `src/inc/API.php`). Replaces a previous video. The file is uploaded to B2 right away and the
+e-mail/PDF contain a link to it (`/cdn2/…,vi.mp4`, served by nginx from disk or proxied from B2), not an attachment. 422 `field: video` when too large or not a video; 403 not the owner / not editable.
+Response: the application, with `video: {url, mime, size}`.
+
+### DELETE `/api/rest/app/{appId}/video`
+
+Removes the video. Response: the application.
+
 ### GET `/api/rest/app/{appId}/confirmation`
 
 Everything the confirmation step shows before sending/saving (web "Sprawdź przed wysłaniem"), built with the
 same methods as the web template so gendered phrases match: `body` (formal text + extensions + comment),
-`witness` ("Nie byłeś/byłaś świadkiem parkowania."), `shortAddress`, `plateId`, `vehicleBox` (pixels, or null when
+`witness` ("Nie byłeś/byłaś świadkiem parkowania."; for non-parking categories (`parking: false` in categories.json, e.g. 18) "", for `requiresVideo` ones "Byłeś naocznym
+świadkiem zdarzenia."), `video` (`{size, mime, url}` or null), `shortAddress`, `plateId`, `vehicleBox` (pixels, or null when
 the confirmed plate differs from the one read from the photo), `recipient {name, shortName, automated, unknown}`
 and `sender {name, email, address, msisdn, edelivery}`. Owner only.
 
@@ -321,6 +348,10 @@ Reverse geocoding using Google Maps API.
 ### GET `/api/rest/geo/{lat},{lng}/n`
 
 Reverse geocoding using Nominatim API.
+
+Returns `{address, sm, sa, saVoivodeship}`: `sa` is the nearest police station (else the voivodeship mailbox), `saVoivodeship` is always the
+voivodeship „Stop agresji drogowej” mailbox — the recipient of categories whose `recipient.policy` is `voivodeship` (noise, drift)
+and of every police-bound report with a video.
 
 ### GET `/api/rest/geo/{lat},{lng}/m`
 

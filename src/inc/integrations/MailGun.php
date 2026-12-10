@@ -68,8 +68,11 @@ class MailGun extends CityAPI {
 
             [$fileatt, $fileattname] = \app\toPdf($application);
             $message->attachFromPath($fileatt, $fileattname);
-            [$fileatt, $fileattname] = \app\toZip($application);
-            $message->attachFromPath($fileatt, $fileattname);
+            if ($application->hasAnyImage()) {
+                [$fileatt, $fileattname] = \app\toZip($application);
+                $message->attachFromPath($fileatt, $fileattname);
+            }
+            // nagranie nie jest załącznikiem – treść maila zawiera link (Application::getVideoUrl())
 
             $application->setStatus('sending');
             $application->sent = new JSONObject();

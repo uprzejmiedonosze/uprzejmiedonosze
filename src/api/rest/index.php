@@ -83,22 +83,23 @@ $app->options('/{routes:.+}', function ($request, $response) {
 });
 
 // Wymuszenie aktualizacji aplikacji mobilnej wg KONTRAKTU API (nie wersji appki). Klient wysyła `X-UD-Schema: <SCHEMA>` –
-// wersję kontraktu, z którą został zbudowany (ta sama numeracja co VISION_SCHEMA backendu / src/lib/vision.ts w appce).
+// wersję kontraktu, z którą został zbudowany (API_SCHEMA w src/inc/config.php = src/lib/apiSchema.ts w appce).
 // Kompatybilność jest tylko „w dół”: nowszy klient działa ze starszym backendem, ale klient ze schematem NIŻSZYM niż
-// VISION_SCHEMA backendu jest niekompatybilny → 426 + storeUrl (app pokazuje ekran „Zaktualizuj”). Dlatego nowy build
-// z podbitym SCHEMA musi być w sklepach PRZED wdrożeniem backendu z podbitym VISION_SCHEMA.
+// API_SCHEMA backendu jest niekompatybilny → 426 + storeUrl (app pokazuje ekran „Zaktualizuj”). Dlatego nowy build
+// z podbitym schematem musi być w sklepach PRZED wdrożeniem backendu z podbitym API_SCHEMA.
 // Brak nagłówka (web, MCP, curl) = bez ograniczeń. Platforma (tylko do wyboru storeUrl) z
 // `X-UD-Client: pro/<wersja> (<build>; <ios|android>)`.
 $app->add(function ($request, $handler) {
     $schema = $request->getHeaderLine('X-UD-Schema');
-    if ($schema !== '' && ctype_digit($schema) && (int)$schema < \vision\VISION_SCHEMA && $request->getMethod() !== 'OPTIONS') {
-        return clientUpgradeResponse($request, \vision\VISION_SCHEMA);
+    if ($schema !== '' && ctype_digit($schema) && (int)$schema < API_SCHEMA && $request->getMethod() !== 'OPTIONS') {
+        return clientUpgradeResponse($request, API_SCHEMA);
     }
     return $handler->handle($request);
 });
 
 $app->add(function ($request, $handler) {
-    $response = $handler->handle($request);
+    // wersja kontraktu tego backendu – nowsza appka chowa funkcje, których starszy backend nie ma (API_SCHEMA, API.md)
+    $response = $handler->handle($request)->withHeader('X-UD-Server-Schema', (string)API_SCHEMA);
 
     $allowedOrigin = getCorsOrigin($request);
     if ($allowedOrigin) {
@@ -106,7 +107,8 @@ $app->add(function ($request, $handler) {
             ->withHeader('Access-Control-Allow-Origin', $allowedOrigin)
             ->withHeader('Access-Control-Allow-Headers', 'X-Requested-With, Content-Type, Accept, Origin, Authorization, X-UD-Client, X-UD-Schema, X-UD-Key')
             ->withHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, PATCH')
-            ->withHeader('Access-Control-Allow-Credentials', 'true');
+            ->withHeader('Access-Control-Allow-Credentials', 'true')
+            ->withHeader('Access-Control-Expose-Headers', 'X-UD-Server-Schema');
     }
 
     // JSON by default; a handler that sets its own type (e.g. the PNG map preview) keeps it
@@ -529,6 +531,43 @@ $app->group('/api/rest/app', function (RouteCollectorProxy $group) { // APPLICAT
         return $response;
     })  ->add(new AppMiddleware());
 
+    // Nagranie do zgłoszenia (multipart, pole `video`, ≤ MAX_VIDEO_UPLOAD_BYTES; patrz attachVideo()).
+    $group->post('/{appId}/video', function (Request $request, Response $response, $args) {
+        $user = $request->getAttribute('user');
+        try {
+            $up = videoUploadFromRequest($request);
+            $application = attachVideo($args['appId'], $up['path'], $up['mime'], $user);
+        } catch (ValidationException $e) {
+            throw new HttpException($request, $e->getMessage(), 422, $e); // JsonErrorRenderer adds `field`
+        } catch (MissingParamException $e) {
+            throw new HttpBadRequestException($request, $e->getMessage(), $e);
+        } catch (Exception $e) {
+            if ($e->getCode() === 403) throw new HttpForbiddenException($request, $e->getMessage(), $e);
+            throw $e;
+        }
+        \telemetry\log('report_edited', $application->id, ['type' => 'video']);
+        $response->getBody()->write(json_encode(applicationToRest($application)));
+        return $response;
+    })  ->add(new AppMiddleware());
+
+    $group->delete('/{appId}/video', function (Request $request, Response $response, $args) {
+        $appId = $args['appId'];
+        $user = $request->getAttribute('user');
+        $application = \semaphore\withLock($appId, "video", function () use ($appId, $request, $user) {
+            $application = \app\get($appId);
+            if ($application->email !== $user->getEmail())
+                throw new HttpForbiddenException($request, "Nie posiadasz zgłoszenia o ID $appId");
+            if (!$application->isEditable())
+                throw new HttpForbiddenException($request, "Zgłoszenie $appId nie może być edytowane");
+            removeApplicationVideo($application);
+            if (!empty($application->smCity))
+                $application->guessSMData(true); // bez filmu Policja to znów najbliższy komisariat
+            return \app\save($application);
+        });
+        $response->getBody()->write(json_encode(applicationToRest($application)));
+        return $response;
+    })  ->add(new AppMiddleware());
+
     // Data for the confirmation screen shown before finish/send (web: potwierdz.html.twig).
     $group->get('/{appId}/confirmation', function (Request $request, Response $response) {
         $response->getBody()->write(json_encode(confirmationData($request->getAttribute('application'))));
@@ -849,7 +888,7 @@ $app->group('/api/rest/vision', function (RouteCollectorProxy $group) { // VISIO
             throw $e;
         }
         $result['reportId'] = $reportId;
-        $result['schema'] = \vision\VISION_SCHEMA;
+        $result['schema'] = API_SCHEMA;
         $result['model'] = OPENAI_VISION_MODEL;
 
         $response->getBody()->write(json_encode($result));
