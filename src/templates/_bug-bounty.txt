@@ -1,0 +1,3 @@
+users: {"email":"szymon@nieradka.net","encrypted":"v2","name":"v2.WeLQe-p-1vB5HygfzgWB1czJfa1zxVFFZK36-NTqbbeVmIhBkBNN96aSE6YnOkVsD5eG2kZLdgnKbLTObaTKIw","address":"v2.sCo3rZ-8MA_78Knm0itH4R4ByLUPP4vuNtuV7Z3EKrq5SWdSmXFxeMGIMinP5bFuEGUVRq-HEgofbxXplOSEZeYq1H0UtrYOhbhokO7jQ9lU","msisdn":"v2.wwXRHArCpJ6derDFJJGngmORKH_KVSsIUWm32Z1ayoEfMMqNXnInSKJWx7XzklhDsP4L"}
+
+user_keys: {"email":"szymon@nieradka.net","wrapped_dek":"v2.GPDFs72LEsADcefLU6OAWNP9m00fOmqCXwwMm9fpLIgJPEwYy5XKBA9-WKOH8RTrfEPOy9NLeURxXp_ZGiyyuWtyoQCePuyb"}

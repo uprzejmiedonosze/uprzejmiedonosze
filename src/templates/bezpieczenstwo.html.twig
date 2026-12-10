@@ -66,9 +66,9 @@ Kopie zapasowe zrobione przed zmianą pozostają przy starym szyfrowaniu, aż do
 {# Zrzut wiersza mojego konta (v2): zapytanie w src/sql/bug_bounty_dump.sql. #}
 {% set bountyDump = source('_bug-bounty.txt', ignore_missing = true) %}
 {% if bountyDump %}
-<h4 id="bug-bounty">Złam szyfr, wygraj 500 zł</h4>
+<h4 id="bug-bounty">Złam szyfr, wygraj 1000 zł</h4>
 <p>Poniżej publikuję zapis mojego własnego konta, dokładnie taki, jaki leży w bazie danych: zaszyfrowane dane
-i zaszyfrowany klucz do nich. Pierwszej osobie, która odczyta z niego mój adres i opisze, jak to zrobiła, płacę 500 zł.
+i zaszyfrowany klucz do nich. Pierwszej osobie, która odczyta z niego mój adres i opisze, jak to zrobiła, płacę 1000 zł.
 Nagroda dotyczy złamania szyfru z tego zapisu, a nie włamania na serwer lub moje konto ani zdobycia adresu z innego źródła.
 Powodzenia!</p>
 <pre style="white-space: pre-wrap; overflow-wrap: anywhere">{{ bountyDump }}</pre>
@@ -104,7 +104,7 @@ co sprawia, że złamanie szyfrowania jest praktycznie niemożliwe.</p>
 <p>Pod <a href="https://www.facebook.com/uprzejmiedonosze.net/posts/pfbid0BzeeBsqzUi2rAPhS9pkQiqgEiMycehXw2STdMmN7LdhJKEgwGBedqodEKJA7YEzGl"
     target="_blank" rel="external">tym adresem publikuję zawartość bazy danych Uprzejmie Donoszę</a> z danymi mojego konta.
 Jeśli potrafisz złamać szyfrowanie, to poznasz np. mój adres zamieszkania. Pierwszej osobie
-która tego dokona płacę 500 zł tzw. bug-bounty. Powodzenia!</p>
+która tego dokona płacę 1000 zł tzw. bug-bounty. Powodzenia!</p>
 {% endif %}
 
 <h3>3. Dane nieaktywnych kont są automatycznie usuwane</h3>
