@@ -1,4 +1,5 @@
 import { filterable } from "../lib/filterable"
+import { hashTarget } from "../lib/hashTarget"
 
 document.addEventListener("DOMContentLoaded", () => {
   scrollTo(window.location.hash)
@@ -6,7 +7,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 function scrollTo(hash) {
   if (!hash) return
-  const hashElement = document.querySelector(hash)
+  const hashElement = hashTarget(hash)
   if (!hashElement) return
   
   window.location.hash = hash

@@ -197,6 +197,16 @@ function loadImage(src) {
   })
 }
 
+// A failed native decode is expected (e.g. HEIC outside Safari) and has a fallback,
+// so it only leaves a trace; checkFile reports the error if the fallback fails too.
+/**
+ * @param {any} err
+ * @param {Record<string, unknown>} data
+ */
+function addFallbackBreadcrumb(err, data) {
+  Sentry.addBreadcrumb({ category: 'image-decode', level: 'warning', message: String(err), data })
+}
+
 /**
  * Decodes fileOrBlob with EXIF orientation applied and passes the source to fn.
  * Prefers createImageBitmap, falling back to an <img> element (e.g. no bitmap
@@ -217,7 +227,7 @@ async function withDecodedImage(fileOrBlob, fn, sentryExtra = {}) {
         bitmap.close()
       }
     } catch (err) {
-      Sentry.captureException(err, { extra: { decoder: 'bitmap', ...sentryExtra } })
+      addFallbackBreadcrumb(err, { decoder: 'bitmap', ...sentryExtra })
     }
   }
 
@@ -270,7 +280,7 @@ async function heicToJpegBlob(file) {
         bitmap.close()
       }
     } catch (err) {
-      Sentry.captureException(err, { extra: { heicDecoder: 'native' } })
+      addFallbackBreadcrumb(err, { heicDecoder: 'native' })
     }
   }
 
