@@ -176,10 +176,12 @@ function updateApplication(
 
 /**
  * Sets application status.
+ * @throws Exception 404 not an owner (checked before anything is changed)
  */
 function setStatus(string $status, string $appId, User $user): Application {
-    $application = \semaphore\withLock($appId, "setStatus", function () use ($appId, $status) {
+    $application = \semaphore\withLock($appId, "setStatus", function () use ($appId, $status, $user) {
         $application = \app\get($appId);
+        if (!$application->isAppOwner($user)) throw new Exception("Nie posiadasz zgłoszenia o ID $appId", 404);
         $application->setStatus($status);
         return \app\save($application);
     });
@@ -195,6 +197,7 @@ function setStatus(string $status, string $appId, User $user): Application {
 
 /**
  * Sends application to SM via API (if possible), and updates status.
+ * @throws Exception 404 not an owner
  *
  * @SuppressWarnings(PHPMD.ShortVariable)
  * @SuppressWarnings(PHPMD.MissingImport)
@@ -202,6 +205,8 @@ function setStatus(string $status, string $appId, User $user): Application {
  */
 function sendApplication(string $appId, User $user): Application {
     $application = \app\get($appId);
+    // before checkApplication: its messages carry the report number and status
+    if (!$application->isAppOwner($user)) throw new Exception("Nie posiadasz zgłoszenia o ID $appId", 404);
     CityAPI::checkApplication($application);
     $sm = $application->guessSMData();
     $api = new $sm->api;

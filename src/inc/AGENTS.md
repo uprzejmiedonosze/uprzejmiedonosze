@@ -8,7 +8,7 @@ Przepływ: **Slim route → middleware → handler/closure → funkcja domenowa 
 | Katalog | Co | Konwencja |
 |---|---|---|
 | `handlers/` | Handlery tras webowych (`*Handler extends AbstractHandler`) | Cienkie: parsują request, wołają funkcję domenową, renderują. Nowy plik → `require` w `handlers/index.php` |
-| `API.php` | **Wspólna logika domenowa** zgłoszeń (`setStatus`, `updateApplicationFields`, `finishApplication`, `assignPhoto`, `uploadImage`, `dashboardData`, `applicationToRest`…) | Jedna implementacja dla trzech wejść: handler webowy, REST (`src/api/rest/index.php`), MCP (`mcp/ReportMcpTools.php`). **Nie duplikuj logiki w handlerze/closure** |
+| `API.php` | **Wspólna logika domenowa** zgłoszeń (`setStatus`, `updateApplicationFields`, `finishApplication`, `assignPhoto`, `uploadImage`, `dashboardData`, `applicationToRest`…) | Jedna implementacja dla trzech wejść: handler webowy, REST (`src/api/rest/index.php`), MCP (`mcp/ReportMcpTools.php`). **Nie duplikuj logiki w handlerze/closure**. Funkcja, która dostaje `$appId` i `User`, sama sprawdza właściciela przed pierwszą zmianą (ID zgłoszeń nie są tajne) |
 | `store/` | Persystencja — **funkcje w namespace**, nie klasy: `\app\get/save`, `\user\get`, `\recydywa\…`, `\store\query/prepare`, `\cache\…`, `\semaphore\withLock`, `\queue\produce`, `\quota\…` | Nowy plik → `require` w `store/index.php`. SQL tylko tutaj |
 | `dataclasses/` | Modele: `Application` (`\app`), `User` (`\user`), `SM`/`Police`/`StopAgresji`, `Category`, `Status`… | Dziedziczą po `JSONObject` (stdClass z JSON-a). Wyjątki domenowe w `Exceptions.php` |
 | `middleware/` | Auth i content-type | Patrz niżej |

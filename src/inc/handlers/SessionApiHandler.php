@@ -126,7 +126,6 @@ class SessionApiHandler extends AbstractHandler {
         $status = $args['status'];
         $user = $request->getAttribute('user');
         $application = setStatus($status, $appId, $user);
-        $this->checkOwnership($request, $application);
         return $this->renderJson($response, array(
             "status" => "OK",
             "patronite" => $application->patronite
