@@ -9,9 +9,16 @@ then
 		echo "Using staging ENV"
 fi
 
-SQL="sqlite3 /var/www/${ENV}uprzejmiedonosze.net/db/store.sqlite"
 PARAM="$*"
 LOGS_URL="https://my.na-01.cloud.solarwinds.com/226499124363307008/logs?q="
+DOCKER_ENV=$([ -n "${ENV}" ] && echo staging || echo prod)
+
+# SQL wykonuje sqlite3 w kontenerze webapp jako www-data – nigdy z konta ssh: baza działa w trybie WAL i kto
+# pierwszy ją otworzy, zostaje właścicielem plików -wal/-shm, a aplikacja przestaje móc zapisywać.
+function db_query() {
+	ssh uprzejmiedonosze.net "docker exec -i -u www-data \$(docker ps -qf name=${DOCKER_ENV}-webapp-srv) \
+		sqlite3 -readonly /var/www/uprzejmiedonosze.net/db/store.sqlite" <<< "$1"
+}
 
 # Pseudonim użytkownika w logach – to samo co logUserId() w src/inc/Logger.php:
 # "u:" + 8 znaków hex z HMAC-SHA256(e-mail małymi literami, LOG_PSEUDONYM_KEY z services/.env.{prod|staging}).
@@ -47,7 +54,7 @@ function is_appId() {
 }
 
 function get_app_key_by_id() {
-	ssh uprzejmiedonosze.net "${SQL} \"select key from applications where json_extract(value, '$.number') = upper('$1') \""
+	db_query "select key from applications where json_extract(value, '$.number') = upper('$1') "
 }
 
 is_app_key "$1" && APPKEY=$1
@@ -55,7 +62,7 @@ is_appId "$1" && APPKEY=$(get_app_key_by_id "$1")
 
 if [ ${APPKEY+x} ]; then
 	echo "Checking application id ${APPKEY}:";
-	ssh uprzejmiedonosze.net "${SQL} \"select value from applications where key = '${APPKEY}'\"" | jq 'walk(if type == "string" then .[:100] else . end)'
+	db_query "select value from applications where key = '${APPKEY}'" | jq 'walk(if type == "string" then .[:100] else . end)'
 	print_app_url "${APPKEY}"
 	exit 0
 fi
@@ -65,7 +72,7 @@ if [[ ${PARAM} =~ @ ]]; then
 	WHERE2="email = '${PARAM}'"
 elif [[ ${PARAM} =~ [0-9] ]]; then
 	echo "Apps with plate id ${PARAM}:"
-	for key in $(ssh uprzejmiedonosze.net "${SQL} \"select key, json_extract(value, '$.email'), plateId from applications where plateId = '${PARAM}' order by json_extract(value, '$.added') desc limit 100 \""); do
+	for key in $(db_query "select key, json_extract(value, '$.email'), plateId from applications where plateId = '${PARAM}' order by json_extract(value, '$.added') desc limit 100 "); do
 		print_app_url "${key%%|*}" "(${key#*|})"
 	done
 	exit 0
@@ -75,12 +82,12 @@ else
 fi
 
 echo "Checking user ${PARAM}:";
-ssh uprzejmiedonosze.net "${SQL} \"select value from users where ${WHERE1} \"" | jq 'walk(if type == "string" then .[:100] else . end)'
+db_query "select value from users where ${WHERE1} " | jq 'walk(if type == "string" then .[:100] else . end)'
 echo "Stats:"
-ssh uprzejmiedonosze.net "${SQL} \"select value from applications where ${WHERE2} \"" | jq -r '.status' | sort | uniq -c | sort -nr
+db_query "select value from applications where ${WHERE2} " | jq -r '.status' | sort | uniq -c | sort -nr
 
 echo "Last 10 applications:"
-for key in $(ssh uprzejmiedonosze.net "${SQL} \"select key, json_extract(value, '$.status') from applications where ${WHERE2} and json_extract(value, '$.status') != 'draft' order by json_extract(value, '$.added') desc limit 10 \""); do
+for key in $(db_query "select key, json_extract(value, '$.status') from applications where ${WHERE2} and json_extract(value, '$.status') != 'draft' order by json_extract(value, '$.added') desc limit 10 "); do
 	print_app_url "${key%|*}" "[${key#*|}]"
 done
 

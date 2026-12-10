@@ -80,8 +80,12 @@ Single test: `docker exec webapp ./vendor/phpunit/phpunit/phpunit --filter TestC
 
 ## Operational recipes
 
+- **Never open a live server database as the ssh user** (`ssh … sqlite3 …`, not even `-readonly`): the databases are
+  in WAL mode, and whoever opens one first owns its `-wal`/`-shm` files, which leaves the app with
+  `attempt to write a readonly database`. Query inside the webapp container as `www-data`
+  (see the recipe below, `tools/inspect.sh` and `tools/migration-status.py`).
 - **App ID from ticket number** (`UD/X/Y`):
-  `ssh uprzejmiedonosze.net "sqlite3 /var/www/uprzejmiedonosze.net/db/store.sqlite \"select key from applications where json_extract(value, '$.number') = upper('UD/X/Y') limit 1\""`
+  `echo "select key from applications where json_extract(value, '\$.number') = upper('UD/X/Y') limit 1" | ssh uprzejmiedonosze.net 'docker exec -i -u www-data $(docker ps -qf name=prod-webapp-srv) sqlite3 -readonly /var/www/uprzejmiedonosze.net/db/store.sqlite'`
 - **Geo unit for coordinates** (powiat, gmina, assigned SM/Police):
   `curl -s -H "Cookie: UDSESSIONID=<VALUE>" "https://staging.uprzejmiedonosze.net/api/geo/LAT,LON/n"` (`SESSION_ID` in `cypress/support/commands.js`; HTTP 403 = the staging test session expired — see the `sm-unit` skill for a Nominatim fallback).
 - **Logs:** use the `papertrail` skill (SolarWinds API), not the `papertrail` CLI gem (it silently returns only ~the last
