@@ -114,6 +114,16 @@ abstract class AbstractHandler {
         }
         return $param;
     }
+
+    /**
+     * Cel przekierowania z parametru `next`: tylko ścieżka w serwisie, inaczej `$default`. Odrzuca pełne adresy,
+     * schematy, `//host`, ukośniki wsteczne i znaki sterujące (przeglądarka wycina je z adresu).
+     */
+    public static function localPath(array $params, string $default): string {
+        $next = $params['next'] ?? null;
+        $isLocal = is_string($next) && preg_match('#^/(?!/)[^\\\\\x00-\x1F\x7F]*$#D', $next);
+        return $isLocal ? $next : $default;
+    }
     
 
     /**

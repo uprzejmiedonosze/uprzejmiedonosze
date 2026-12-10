@@ -22,7 +22,7 @@ class UserHandler extends AbstractHandler {
         }
 
         return AbstractHandler::renderHtml($request, $response, 'register', [
-            'signInSuccessUrl' => $this->getParam($params, 'next', '/app/start'),
+            'signInSuccessUrl' => self::localPath($params, '/app/start'),
             // Nowa rejestracja idzie w trybie „focus” (onboarding bez menu),
             // a edycja istniejącego konta (link „Edycja konta” niesie ?update)
             // w normalnym trybie „app”.
@@ -36,7 +36,7 @@ class UserHandler extends AbstractHandler {
 
     public function finish(Request $request): Response {
         $params = (array)$request->getParsedBody();
-        $signInSuccessUrl = $this->getParam($params, 'next', '/app/start');
+        $signInSuccessUrl = self::localPath($params, '/app/start');
         $name = capitalizeName($this->getParam($params, 'name'));
 
         $address = $this->getParam($params, 'address');

@@ -19,6 +19,7 @@
 
 | Moduł | Do czego |
 |---|---|
+| `localPath.js` | `localPath(next, fallback)` — jedyna droga od `next` z adresu do `location` (blokuje `javascript:` i obce adresy) |
 | `Api.js` | `new Api(url).getJson()` itd. — fetch do backendu z obsługą błędów (toast) i JSON. Używaj zamiast gołego `fetch` |
 | `toast.js` | `toast(msg)`, `message(msg)`, `warning(msg)`, `error(msg)` — powiadomienia |
 | `dialog.js` | `makeDialog()` — modalne `<dialog>` (inicjalizowane globalnie w `index3.js`) |

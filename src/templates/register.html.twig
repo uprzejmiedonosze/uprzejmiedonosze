@@ -12,7 +12,8 @@
 
 {% block main %}
 
-<form action="/app/register-ok?next={{ signInSuccessUrl ?? '/app/start' }}" id="register-form" method="post">
+<form action="/app/register-ok" id="register-form" method="post">
+    <input type="hidden" name="next" value="{{ signInSuccessUrl ?? '/app/start' }}">
     <h2>Dane konta</h2>
     <p>Aby dokonać zgłoszenia musisz podać swoje imię, nazwisko, adres e-mail oraz adres korespondencyjny.
         Jest to minimalny zestaw informacji jakich wymaga SM do przyjęcia zgłoszenia.</p>

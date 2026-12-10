@@ -117,7 +117,7 @@ class StaticPagesHandler extends AbstractHandler {
 
     public function login(Request $request, Response $response) {
         $params = $request->getQueryParams();
-        $next = $this->getParam($params, 'next', '/');
+        $next = self::localPath($params, '/');
         $error = $this->getParam($params, 'error', '');
         
         return AbstractHandler::renderHtml($request, $response, 'login', [
@@ -131,7 +131,7 @@ class StaticPagesHandler extends AbstractHandler {
 
     public function loginOK(Request $request, Response $response): Response {
         $params = $request->getQueryParams();
-        $next = $this->getParam($params, 'next', '/app/start');
+        $next = self::localPath($params, '/app/start');
         
         return AbstractHandler::renderHtml($request, $response, 'login-ok', [
             'config' => [

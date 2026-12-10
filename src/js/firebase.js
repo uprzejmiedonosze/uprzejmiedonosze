@@ -6,6 +6,7 @@ import Api from './lib/Api'
 import { getFirebaseConfig, getClientId } from './lib/firebaseConfig'
 import { supported as passkeySupported, conditionalAvailable, loginWithPasskey, isCancelled } from './lib/webauthn'
 import { getUserKey } from './lib/userKey'
+import { localPath } from './lib/localPath'
 
 const currentScript = document.currentScript;
 addEventListener("load", () => initLogin(currentScript));
@@ -28,7 +29,8 @@ function getFirebaseAuth() {
 }
 
 function initLogin(currentScript) {
-    const signInSuccessUrl = currentScript?.getAttribute("signInSuccessUrl") ?? encodeURIComponent('/app/list');
+    // jedyne miejsce, w którym `next` wchodzi do JS – dalej idzie już sprawdzona, niezakodowana ścieżka
+    const signInSuccessUrl = localPath(currentScript?.getAttribute("signInSuccessUrl"), '/app/list');
 
     if (currentScript?.getAttribute("login-redirect")) {
         finishLogin(signInSuccessUrl)
@@ -69,7 +71,7 @@ function doLogin(signInSuccessUrl) {
     let signInOptions = [googleAuthProvider, emailAuthProvider]
 
     var uiConfig = {
-        'signInSuccessUrl': `/login-ok.html?next=${signInSuccessUrl}`,
+        'signInSuccessUrl': `/login-ok.html?next=${encodeURIComponent(signInSuccessUrl)}`,
         'callbacks': {
             'signInSuccessWithAuthResult': function (authResult, redirectUrl) {
                 conditionalAbort?.abort()
@@ -139,7 +141,7 @@ async function postIdToken(user, signInSuccessUrl) {
     if (session?.keyRequired) {
         throw new Error('Nie udało się pobrać klucza szyfrowania Twoich danych. Odśwież stronę albo zaloguj się ponownie.')
     }
-    window.location.replace(decodeURIComponent(signInSuccessUrl))
+    window.location.replace(signInSuccessUrl)
 }
 
 function finishLogin(signInSuccessUrl) {
@@ -147,7 +149,7 @@ function finishLogin(signInSuccessUrl) {
         // login-ok.html służy też do odświeżenia klucza w starej sesji (UserKeyMiddleware) – bez sesji
         // Firebase w przeglądarce trzeba się zalogować
         if (!user) {
-            window.location.replace(`/login.html?next=${encodeURIComponent(decodeURIComponent(signInSuccessUrl))}`)
+            window.location.replace(`/login.html?next=${encodeURIComponent(signInSuccessUrl)}`)
             return
         }
         try {

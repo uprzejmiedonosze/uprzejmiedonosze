@@ -34,6 +34,7 @@ Sekrety: `getenv()` → `define()` w `config.php`; nowy sekret dodaj tam i do `s
 - Rzucaj wyjątki z `dataclasses/Exceptions.php` (`MissingParamException`, `ValidationException`, `ForbiddenException`,
   `NotSendableException`…) albo Slimowe `HttpException`; `JsonErrorRenderer`/`HtmlErrorRenderer` mapują je na kody HTTP.
 - `AbstractHandler::getParam($params, 'x', $default)` — brak parametru bez defaultu = `MissingParamException`.
+- Cel przekierowania z requestu (`next`) czytaj tylko przez `AbstractHandler::localPath($params, $default)`, nie `getParam`.
 - Logi: tylko `log_debug` / `log_info($msg, $force)` / `log_error($msg, $e)` z `Logger.php` (ADR 0002).
 - Sekcje krytyczne (wysyłka, webhooki): `\semaphore\withLock($key, $source, fn)`.
 
@@ -100,7 +101,7 @@ czysta `$_SESSION`). Układ katalogów `tests/` odpowiada obszarom (`API/`, `Dat
   (nigdy w `$_SESSION`/logach). Klucz wnoszą `UserKeyMiddleware` (web, ciasteczko), `TokenSessionMiddleware` (REST,
   `X-UD-Key`) i token MCP. Samo ciasteczko nie zakłada klucza konta – robi to `verify-token` albo REST. Rekord wczytany bez klucza zapisuje się bez zmian (passthrough) – nie odszyfrowuj cudzych
   danych „na boku”.
-- `AbstractHandler`: `redirect`, `renderHtml`, `renderJson`, `renderPdf`, `renderJpeg`, `renderCsv`, `renderXls`, `renderDoc`, `getParam`.
+- `AbstractHandler`: `redirect`, `renderHtml`, `renderJson`, `renderPdf`, `renderJpeg`, `renderCsv`, `renderXls`, `renderDoc`, `getParam`, `localPath`.
 
 ## Decyzje do znania
 
