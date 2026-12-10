@@ -14,7 +14,12 @@ class JpegHandler extends AbstractHandler {
      * @SuppressWarnings(PHPMD.StaticAccess)
      */
     public function jpeg(Request $request, Response $response, $args): Response {
-        $hash = $args['hash'];
-        return AbstractHandler::renderJpeg($response, $this->decode($hash));
+        try {
+            $path = $this->decode($args['hash']);
+        } catch (\crypto\DecodingException) {
+            // Nieprawidłowy/stary/uszkodzony link do zdjęcia – to 404, nie błąd serwera.
+            throw new \Slim\Exception\HttpNotFoundException($request);
+        }
+        return AbstractHandler::renderJpeg($response, $path);
     }
 }
