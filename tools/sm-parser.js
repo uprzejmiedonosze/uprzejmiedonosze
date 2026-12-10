@@ -75,7 +75,7 @@ function processFile(fileName) {
 	const email = smArray.filter(([_e, v]) => (v.email == undefined) || v.email?.email?.search(/@/) <= 0)
 	if(email.length) console.error(`${fileName} email problem`, email)
 
-	const api = smArray.filter(([_e, v]) => ! ['MailGun', 'Poznan', 'Mail', 'MailGunAlter'].includes(v.api))
+	const api = smArray.filter(([_e, v]) => ! ['MailGun', 'Mail', 'MailGunAlter'].includes(v.api))
 	if(api.length) console.error(`${fileName} api problem`, api)
 
 	const straz = isSm
