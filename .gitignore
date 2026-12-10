@@ -43,3 +43,6 @@ services/devroot/db/wiki.sqlite
 .omp
 tools/facebook-group-dump
 .deploy.lock
+
+# token strony na Facebooku (/social-post)
+.env.social
