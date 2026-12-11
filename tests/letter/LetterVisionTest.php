@@ -145,6 +145,14 @@ class LetterVisionTest extends TestCase
         $this->assertSame('12/26', $result['cases'][0]['ids']['rsow']);
     }
 
+    public function testLdzLabelCopiedByTheModelIsStripped(): void
+    {
+        foreach (['L.dz. 2402/26', 'L.dz.2402/26', 'L. dz: 2402/26', 'L.dz. L.dz. 2402/26', '2402/26'] as $raw) {
+            $this->assertSame('2402/26', \letter\normalizeIdValue('ldz', $raw), $raw);
+        }
+        $this->assertNull(\letter\normalizeIdValue('ldz', 'L.dz.'));
+    }
+
     public function testMalformedIdsAreDroppedEvenWhenPresentInTheTranscript(): void
     {
         // zdarzyło się na prawdziwym skanie: znak sprawy w polu udNumber i zepsuty OCR numeru RSOW

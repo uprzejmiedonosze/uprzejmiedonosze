@@ -90,6 +90,22 @@ class LetterFlowTest extends DatabaseTestCase
 
     // --- analyzeForUser ---------------------------------------------------------
 
+    public function testCachedCaseNumberWithItsLabelIsCleanedUp(): void
+    {
+        $user = $this->savedUser();
+        $this->sentApp($user, 'confirmed-waiting', 'XO8T372', '2026-03-06T08:10:00', 'Przełajowa 14, Poznań');
+
+        // wpis cache w starym kształcie: numer razem z etykietą
+        $r = \letter\buildResponse($user, ['letter' => ['date' => null, 'authority' => null], 'cases' => [[
+            'ids' => ['udNumber' => null, 'rsow' => null, 'ersow' => null, 'ldz' => 'L.dz. 2402/26', 'caseMark' => null, 'mandateNo' => null],
+            'plate' => 'XO8T372', 'vehicleMake' => null, 'date' => '2026-03-06', 'time' => '08:10',
+            'address' => ['street' => null, 'number' => null, 'city' => null], 'outcome' => 'fined', 'reason' => null,
+        ]]]);
+
+        $this->assertSame('2402/26', $r['cases'][0]['case']['ids']['ldz']);
+        $this->assertSame('L.dz. 2402/26', $r['cases'][0]['candidates'][0]['proposal']['set']['externalId']);
+    }
+
     public function testLetterIsMatchedToTheUsersReportWithAProposal(): void
     {
         $user = $this->savedUser();

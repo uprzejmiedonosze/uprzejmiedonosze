@@ -120,6 +120,13 @@ function dateSimilarity(?string $caseDate, ?string $candidateDate): array {
     return [0.0, 'none'];
 }
 
+function sameDayAndMonth(?string $caseDate, ?string $candidateDate): bool {
+    if ($caseDate === null || $candidateDate === null) return false;
+    return preg_match('/^(?:\d{4}|-)-(\d{2}-\d{2})$/', $caseDate, $a) === 1
+        && preg_match('/^\d{4}-(\d{2}-\d{2})/', $candidateDate, $b) === 1
+        && $a[1] === $b[1];
+}
+
 /** @return array{0: float, 1: string} kind: exact|near|differs|none */
 function timeSimilarity(?string $caseTime, ?string $candidateDate): array {
     if ($caseTime === null || $candidateDate === null || !preg_match('/[T ](\d{2}):(\d{2})/', $candidateDate, $c)) return [0.0, 'none'];
@@ -211,6 +218,9 @@ function scoreCandidate(array $case, array $cand, ?int $userNo): array {
     [$plateSim, $plateKind] = plateSimilarity($case['plate'] ?? null, $cand['plate'] ?? null);
     [$dateSim, $dateKind] = dateSimilarity($case['date'] ?? null, $cand['date'] ?? null);
     [$timeSim, $timeKind] = timeSimilarity($case['time'] ?? null, $cand['date'] ?? null);
+    // zgodne: tablica, dzień, miesiąc i godzina – inny rok to pomyłka w piśmie albo w jego odczycie („2016” zamiast „2026”)
+    if ($plateSim >= 0.9 && $timeKind === 'exact' && sameDayAndMonth($case['date'] ?? null, $cand['date'] ?? null) && $dateSim < 0.7)
+        [$dateSim, $dateKind] = [0.7, 'otherYear'];
     [$addrSim, $addrKind] = addressSimilarity($case['address'] ?? [], $cand['address'] ?? null);
     $makeSim = makeSimilarity($case['vehicleMake'] ?? null, $cand['vehicle'] ?? null);
     $plateKnown = ($case['plate'] ?? null) !== null && ($cand['plate'] ?? null) !== null;

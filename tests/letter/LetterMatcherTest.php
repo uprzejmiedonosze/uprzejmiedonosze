@@ -90,6 +90,23 @@ class LetterMatcherTest extends TestCase
         $this->assertSame('otherYear', $r['candidates'][0]['signals']['date']);
     }
 
+    public function testAnyYearIsForgivenWhenPlateDayMonthAndTimeAgree(): void
+    {
+        $cands = [self::cand('1', 'ZS614RJ', '2026-01-20T12:26:00', 'Aleja Papieża Jana Pawła II 18, Szczecin')];
+        $case = [
+            'plate' => 'ZS614RJ', 'date' => '2016-01-20', 'time' => '12:26',
+            'address' => ['street' => 'Papieża Jana Pawła II', 'number' => '18', 'city' => 'Szczecin'],
+        ];
+        $r = matchCase(self::case($case), $cands, 3);
+        $this->assertSame('match', $r['level']);
+        $this->assertSame('otherYear', $r['candidates'][0]['signals']['date']);
+
+        $r = matchCase(self::case(['time' => '17:13'] + $case), $cands, 3);
+        $this->assertSame(45, $r['candidates'][0]['score'], 'bez zgodnej godziny odległy rok nadal obcina wynik');
+        $r = matchCase(self::case(['plate' => 'ZS999XX'] + $case), $cands, 3);
+        $this->assertSame('none', $r['level'], 'inna tablica – rok zostaje niewybaczony');
+    }
+
     public function testSamePlateAndPlaceOnADifferentDayStillCannotBeAMatch(): void
     {
         // A08: ten sam pojazd w tym samym miejscu 11 dni później to inne zgłoszenie – poprawka roku tego nie psuje

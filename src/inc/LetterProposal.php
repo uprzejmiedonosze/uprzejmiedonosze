@@ -259,6 +259,12 @@ function buildResponse(\user\User $user, array $extracted, ?array $usage = null)
     foreach ($candidates as $c) $byId[$c['id']] = $c;
 
     $userNo = $user->getNumber() !== null ? (int)$user->getNumber() : null;
+    // wpisy cache sprzed czyszczenia etykiety mają „L.dz. 2402/26” (czyszczenie jest idempotentne)
+    foreach ($extracted['cases'] as &$c) {
+        if (is_string($c['ids']['ldz'] ?? null)) $c['ids']['ldz'] = normalizeIdValue('ldz', $c['ids']['ldz']);
+    }
+    unset($c);
+
     // „udNumbers” nie ma we wpisach cache sprzed tej zmiany
     $letterCases = assignUdNumbers($extracted['cases'], $extracted['udNumbers'] ?? [], $candidates, $userNo);
 

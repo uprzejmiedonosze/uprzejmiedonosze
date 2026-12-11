@@ -152,6 +152,8 @@ function normalizeIdValue(string $key, string $v): ?string {
         'udNumber' => preg_match('/^UD\s*\/\s*(\d+)\s*\/\s*(\d+)$/i', $v, $m) ? "UD/{$m[1]}/{$m[2]}" : null,
         // „DJ nr 1234567”, „seria DJ 1234567” → „DJ 1234567”
         'mandateNo' => ($c = trim(preg_replace('/\s+/', ' ', preg_replace('/\b(?:nr|seria)\b\.?\s*/iu', '', $v)))) !== '' ? $c : null,
+        // model przepisuje etykietę razem z numerem („L.dz. 2402/26”) – dokładamy ją sami, więc tu zostaje sam numer
+        'ldz' => ($c = preg_replace('/^(?:L\.?\s*dz\.?\s*:?\s*)+/iu', '', $v)) !== '' ? $c : null,
         default => $v !== '' ? $v : null,
     };
 }
