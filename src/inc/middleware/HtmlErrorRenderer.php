@@ -1,6 +1,8 @@
 <?php
 use Slim\Interfaces\ErrorRendererInterface;
 
+require_once(__DIR__ . '/../PublicError.php');
+
 
 class HtmlErrorRenderer implements ErrorRendererInterface {
     /**
@@ -20,7 +22,7 @@ function exceptionToErrorHtml($exception): string {
 
     $template = ($status == 404) ? '404' : 'error';
     $parameters = HtmlMiddleware::getDefaultParameters();
-    $parameters['exception'] = $exception;
+    $parameters['errorMessage'] = publicErrorMessage($exception);
     $parameters['BASE_URL'] = BASE_URL;
     $parameters['CSS_HASH'] = CSS_HASH;
     $parameters['JS_HASH'] = JS_HASH;

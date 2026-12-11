@@ -1,5 +1,7 @@
 // Fundament redesignu: tokeny → typografia → warstwa kompatybilności
 // (variables) → layout, przed komponentami.
+// first: login.scss and the site styles override the FirebaseUI defaults
+@use 'lib/firebaseui';
 @use 'lib/tokens';
 @use 'lib/typography';
 @use 'lib/variables';

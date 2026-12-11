@@ -111,7 +111,7 @@ class MailGun extends CityAPI {
             if ($error instanceof \Exception) {
                 throw $error;
             }
-            throw new \Exception($error->getMessage(), 500, $error);
+            throw new \Exception($error->getMessage(), 0, $error);
         } finally {
             \semaphore\release($application->id, "sendMailGun");
             \app\rmPdf($application);
@@ -152,7 +152,7 @@ class MailGun extends CityAPI {
             \telemetry\log('api_email', null, ['status' => 'success']);
         } catch (TransportExceptionInterface $error) {
             \telemetry\log('api_email', null, ['status' => 'error']);
-            throw new Exception($error, 500);
+            throw new Exception($error);
         }
     }
 }

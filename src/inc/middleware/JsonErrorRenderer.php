@@ -2,6 +2,8 @@
 use Slim\Exception\HttpException;
 use Slim\Interfaces\ErrorRendererInterface;
 
+require_once(__DIR__ . '/../PublicError.php');
+
 class JsonErrorRenderer implements ErrorRendererInterface {
     /**
      * @SuppressWarnings(PHPMD.UnusedFormalParameter)
@@ -21,7 +23,7 @@ function exceptionToErrorJson($exception): string {
     }
 
     $response = Array(
-        "error" => $exception->getMessage(),
+        "error" => publicErrorMessage($exception),
         "status" => $code
     );
 
@@ -40,7 +42,10 @@ function exceptionToErrorJson($exception): string {
     }
     $previous = $exception->getPrevious();
     if ($previous) {
-        $response["reason"] = $previous->getMessage();
+        if ($previous->getMessage() === $exception->getMessage())
+            $response["reason"] = $response["error"];
+        elseif (isPublicException($previous))
+            $response["reason"] = $previous->getMessage();
     }
     return json_encode($response, JSON_UNESCAPED_UNICODE);
 }

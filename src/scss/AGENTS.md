@@ -15,6 +15,9 @@ Jeden system wizualny: **rd25** (redesign 2025, mockupy w projekcie Claude Desig
 | `header.scss`, `footer.scss` | Jedyne style nagłówka/stopki |
 | `menu`, `tabs`, `radio`, `checkbox`, `dropdown`, `toast`, `dialog`, `grid`, `badge`, `statuses`… | Komponenty |
 
+`lib/_firebaseui.scss` to kopia arkusza z pakietu `firebaseui` bez Roboto z Google Fonts (nagłówek pliku mówi, co
+zmieniono) — po aktualizacji pakietu trzeba ją odświeżyć.
+
 `env.js` nie steruje kolorem; emituje `--env-tint` (kropka/pasek dev/staging, `transparent` na prod).
 
 ## Zasady

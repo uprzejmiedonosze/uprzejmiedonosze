@@ -298,14 +298,14 @@ function applyLetter(string $appId, array $body, \user\User $user): \app\Applica
     $appendNote = $body['appendNote'] ?? null;
     $summary = $body['letterSummary'] ?? null;
     foreach (['status' => $status, 'externalId' => $externalId, 'appendNote' => $appendNote, 'letterSummary' => $summary] as $field => $v) {
-        if ($v !== null && !is_string($v)) throw new \InvalidArgumentException("Pole $field musi być tekstem");
+        if ($v !== null && !is_string($v)) throw new \InvalidArgumentException("Pole $field musi być tekstem", 400);
     }
     $status = $status === null || $status === '' ? null : $status;
-    if ($status !== null && !array_key_exists($status, (array)$STATUSES)) throw new \InvalidArgumentException("Nieznany status '$status'");
+    if ($status !== null && !array_key_exists($status, (array)$STATUSES)) throw new \InvalidArgumentException("Nieznany status '$status'", 400);
     $externalId = $externalId === null ? null : trim($externalId);
-    if ($externalId !== null && mb_strlen($externalId) > EXTERNAL_ID_MAX) throw new \InvalidArgumentException('Numer sprawy jest zbyt długi');
+    if ($externalId !== null && mb_strlen($externalId) > EXTERNAL_ID_MAX) throw new \InvalidArgumentException('Numer sprawy jest zbyt długi', 400);
     $appendNote = $appendNote === null ? null : trim($appendNote);
-    if ($appendNote !== null && mb_strlen($appendNote) > NOTE_MAX) throw new \InvalidArgumentException('Notatka jest zbyt długa');
+    if ($appendNote !== null && mb_strlen($appendNote) > NOTE_MAX) throw new \InvalidArgumentException('Notatka jest zbyt długa', 400);
 
     $application = \semaphore\withLock($appId, 'applyLetter', function () use ($appId, $user, $status, $externalId, $appendNote, $summary) {
         $application = \app\get($appId);

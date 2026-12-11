@@ -1,5 +1,4 @@
 @use "../lib/button";
-@import url('../../node_modules/firebaseui/dist/firebaseui.css');
 
 // Firefox does not cap the dialog height with firebaseui.css's
 // max-height: fit-content, so the modal stretches over the whole viewport.

@@ -59,15 +59,13 @@ $jsonErrorHandler = function (
     bool $logErrors,
     bool $logErrorDetails
 ) use ($app) {
-    $payload = exceptionToErrorJson($exception);
-    $response = $app->getResponseFactory()->createResponse();
     $code = $exception->getCode();
-    if ($exception instanceof HttpException) {
-        $code = $exception->getCode();
-    }
     if (!is_int($code) || $code < 100 || $code > 599) {
         $code = 500;
     }
+    if ($code >= 500 && $code !== 503) reportError($exception); // log + Sentry
+    $payload = exceptionToErrorJson($exception);
+    $response = $app->getResponseFactory()->createResponse();
     $response = $response->withStatus($code);
     $response->getBody()->write($payload);
     return $response;
@@ -704,7 +702,7 @@ $app->group('/api/rest/photos', function (RouteCollectorProxy $group) { // PHOTO
         } catch (\quota\QuotaExceededException $e) {
             throw $e; // 402 + `quota` (JsonErrorRenderer)
         } catch (Exception $e) {
-            throw new HttpException($request, 'ALPR chwilowo niedostępny: ' . $e->getMessage(), 502, $e);
+            throw new HttpException($request, 'ALPR chwilowo niedostępny', 502, $e);
         }
         if ($result === null) throw new HttpNotFoundException($request, 'Nie znaleziono zdjęcia');
         $result['photoQuota'] = \quota\status($request->getAttribute('user'));
@@ -882,7 +880,7 @@ $app->group('/api/rest/vision', function (RouteCollectorProxy $group) { // VISIO
             $result = \vision\analyzeCandidate($items, $email, $reportId ?: null);
         } catch (\vision\VisionException $e) {
             foreach ($charged as $bytes) \quota\release($user, $bytes);
-            throw new HttpException($request, $e->getMessage(), 502);
+            throw new HttpException($request, 'Nie udało się przeanalizować zdjęć', 502, $e);
         } catch (\Throwable $e) {
             foreach ($charged as $bytes) \quota\release($user, $bytes);
             throw $e;
@@ -920,7 +918,7 @@ $app->group('/api/rest/letters', function (RouteCollectorProxy $group) { // LETT
         try {
             $result = \letter\analyzeForUser($user, $image);
         } catch (\vision\VisionException $e) {
-            throw new HttpException($request, 'Nie udało się odczytać pisma: ' . $e->getMessage(), 502, $e);
+            throw new HttpException($request, 'Nie udało się odczytać pisma', 502, $e);
         } // QuotaExceededException → 402 + `quota` (JsonErrorRenderer)
 
         $response->getBody()->write(json_encode($result));

@@ -33,6 +33,8 @@ Sekrety: `getenv()` → `define()` w `config.php`; nowy sekret dodaj tam i do `s
 
 - Rzucaj wyjątki z `dataclasses/Exceptions.php` (`MissingParamException`, `ValidationException`, `ForbiddenException`,
   `NotSendableException`…) albo Slimowe `HttpException`; `JsonErrorRenderer`/`HtmlErrorRenderer` mapują je na kody HTTP.
+- Komunikat dla użytkownika zawsze z kodem HTTP (`new Exception('…', 409)`): na produkcji treść wyjątku bez kodu
+  zastępuje ogólny tekst z identyfikatorem zdarzenia Sentry (`PublicError.php`).
 - `AbstractHandler::getParam($params, 'x', $default)` — brak parametru bez defaultu = `MissingParamException`.
 - Cel przekierowania z requestu (`next`) czytaj tylko przez `AbstractHandler::localPath($params, $default)`, nie `getParam`.
 - Logi: tylko `log_debug` / `log_info($msg, $force)` / `log_error($msg, $e)` z `Logger.php` (ADR 0002).

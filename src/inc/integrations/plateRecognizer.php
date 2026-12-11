@@ -203,7 +203,7 @@ function platerecognizerRequest($method, $data=null) {
         curl_close($chi);
         log_info("Nie udało się pobrać danych platerecognizer: $error", true);
         \telemetry\log('api_platerecognizer', null, ['status' => 'error']);
-        throw new \Exception("Nie udało się pobrać odpowiedzi z serwerów platerecognizer: $error", 500);
+        throw new \Exception("Nie udało się pobrać odpowiedzi z serwerów platerecognizer: $error");
     }
     curl_close($chi);
 

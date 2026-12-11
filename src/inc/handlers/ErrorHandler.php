@@ -25,11 +25,10 @@ function getCustomErrorHandler(App $app): callable {
         $msg = $exception->getMessage() . ", " . trimAbsolutePaths($exception->getFile())
             . ':' . $exception->getLine();
 
-        if (isProd() && $status >= 500 && $status !== 503) \Sentry\captureException($exception);
         if ($status === 404) {
             log_debug($msg);
         } elseif ($status >= 500 && $status !== 503) {
-            log_error($msg, $exception);
+            reportError($exception); // log + Sentry
         } else {
             log_info($msg, true);
         }

@@ -89,7 +89,7 @@ class Mail extends CityAPI {
             if ($error instanceof \Exception) {
                 throw $error;
             }
-            throw new \Exception($error->getMessage(), 500, $error);
+            throw new \Exception($error->getMessage(), 0, $error);
         } finally {
             \semaphore\release($application->id, "sendMail");
             \app\rmPdf($application);

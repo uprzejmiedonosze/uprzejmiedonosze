@@ -413,7 +413,7 @@ function saveImgAndThumb($application, $imageBytes, $type) {
     }
 
     if (!imagejpeg($img, $fileName, JPEG_QUALITY)) {
-        throw new Exception("Can't write to $fileName", 500);
+        throw new Exception("Can't write to $fileName");
     }
     imagedestroy($img);
 
@@ -747,9 +747,9 @@ function applicationListItemToRest(Application $application): array {
 function applyEditableFields(Application $application, array $fields): void {
     foreach ($fields as $field => $value) {
         if (!in_array($field, ['externalId', 'privateComment'], true))
-            throw new \InvalidArgumentException("Pole $field nie może być edytowane");
+            throw new \InvalidArgumentException("Pole $field nie może być edytowane", 400);
         if (!is_string($value))
-            throw new \InvalidArgumentException("Pole $field musi być tekstem");
+            throw new \InvalidArgumentException("Pole $field musi być tekstem", 400);
         $application->$field = $value;
     }
 }
