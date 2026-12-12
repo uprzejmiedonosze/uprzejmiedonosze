@@ -93,12 +93,12 @@ function release(\user\User $user, array $charged): void {
 
 /** Części treści wiadomości użytkownika dla modelu (tekst + obrazy/PDF). */
 function contentParts(string $text, array $items): array {
-    $parts = [['type' => 'text', 'text' => $text]];
+    $parts = [['type' => 'input_text', 'text' => $text]];
     foreach ($items as $i) {
         $url = 'data:' . $i['mime'] . ';base64,' . base64_encode($i['bytes']);
         $parts[] = $i['mime'] === MIME_PDF
-            ? ['type' => 'file', 'file' => ['filename' => $i['name'], 'file_data' => $url]]
-            : ['type' => 'image_url', 'image_url' => ['url' => $url, 'detail' => OPENAI_CHAT_IMAGE_DETAIL]];
+            ? ['type' => 'input_file', 'filename' => $i['name'], 'file_data' => $url]
+            : ['type' => 'input_image', 'image_url' => $url, 'detail' => OPENAI_CHAT_IMAGE_DETAIL];
     }
     return $parts;
 }

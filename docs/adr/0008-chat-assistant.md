@@ -9,7 +9,7 @@ przyjmować powiadomienia systemowe. Akty prawne są obszerne: nie wolno ich wrz
 
 ## Decyzja
 - **Kod w `src/inc/assistant/`** (kopiowany do `export/inc/` bez zmian w `build.sh`): `Assistant.php` (pętla tool-calling
-  na OpenAI chat completions, prompt, zapis rozmowy), `Tools.php` (narzędzia), `Corpus.php` (fragmenty + wyszukiwanie).
+  na OpenAI Responses API, prompt, zapis rozmowy), `Tools.php` (narzędzia), `Corpus.php` (fragmenty + wyszukiwanie).
 - **Wiedza = pliki w repo**, dzielone na sekcje `##`/`## Art. N` i czytane przez narzędzia (`search_knowledge`,
   `search_legal`, `get_legal_provision`). Do promptu trafia tylko `knowledge/podstawy.md`, spis aktów i spis skilli.
   Wyszukiwarka jest prosta (prefiksy bez polskich znaków + IDF), bez zewnętrznego indeksu — wystarczy do setek
@@ -42,4 +42,7 @@ przyjmować powiadomienia systemowe. Akty prawne są obszerne: nie wolno ich wrz
 - Zmiana schematu: migracja `src/sql/migration_20261116_chat.sql` (stosowana ręcznie na staging/prod).
 - Zmiana bazy wiedzy/aktów/skilli nie wymaga zmian w kodzie, tylko plików w `src/inc/assistant/{knowledge,legal,skills}/`
   (każdy katalog ma `README.md` z formatem).
-- Koszt: gpt-5-mini × do `CHAT_MAX_TOOL_ROUNDS`+1 wywołań na pytanie; tokeny zapisywane w `meta` wiadomości.
+- Model: gpt-6.1-terra przez Responses API (od 2026-12, po wyłączeniu gpt-5-mini; terra nie obsługuje narzędzi przez
+  Chat Completions). Wywołania mają `store: false` — OpenAI nie przechowuje rozmów, a zaszyfrowane rozumowanie odsyłamy
+  w pętli narzędzi sami.
+- Koszt: gpt-6.1-terra × do `CHAT_MAX_TOOL_ROUNDS`+1 wywołań na pytanie; tokeny zapisywane w `meta` wiadomości.

@@ -4,7 +4,7 @@ require_once(__DIR__ . '/Vision.php'); // \vision\chat(), imgPart(), VisionClien
 
 // Wykrywanie twarzy na zdjęciu kontekstowym dla face-detect-consumer (zastępuje dawny
 // self-hosted kontener dlib). Dwa kroki:
-//  1. tania bramka gpt-5-nano (detail:'low', ~0,00004 USD/zdjęcie) — tylko liczy twarze,
+//  1. tania bramka gpt-6-luna (detail:'low', ~0,00004 USD/zdjęcie) — tylko liczy twarze,
 //  2. przy count > 0 (w praktyce ~0,5% zdjęć) Google Cloud Vision FACE_DETECTION po dokładne
 //     bboxy — LLM-y zwracają nieprecyzyjne pozycje (por. IoU tablic 0.5-0.6 w Vision.php), a
 //     przeoczony fragment twarzy przy blurze to wyciek. ~10 zdjęć/mies. mieści się w darmowym
@@ -78,7 +78,7 @@ function detectBytes(string $bytes, string $appId): \JSONObject {
 }
 
 /**
- * Bramka: ile rozpoznawalnych twarzy jest na zdjęciu (gpt-5-nano).
+ * Bramka: ile rozpoznawalnych twarzy jest na zdjęciu (OPENAI_FACES_MODEL).
  * @throws \vision\VisionException
  */
 function countFaces(string $jpegBytes, array &$usage): int {
@@ -92,7 +92,7 @@ function countFaces(string $jpegBytes, array &$usage): int {
         \vision\imgPart(resizeJpeg($jpegBytes, NANO_MAX_PX), 'low'),
     ]]];
 
-    $raw = \vision\chat($messages, 1000, $usage, model: OPENAI_FACES_MODEL, effort: 'minimal');
+    $raw = \vision\chat($messages, 1000, $usage, model: OPENAI_FACES_MODEL, effort: 'none');
     $json = json_decode($raw, true);
     $faces = is_array($json) ? ($json['faces'] ?? null) : null;
     if (!is_int($faces) || $faces < 0) {

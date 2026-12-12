@@ -63,7 +63,7 @@ class FaceDetectTest extends TestCase
         $this->assertFalse(isset($faces->blurred));
         $fake->chat()->assertSent(function (string $method, array $params): bool {
             return $params['model'] === OPENAI_FACES_MODEL
-                && $params['reasoning_effort'] === 'minimal'
+                && $params['reasoning_effort'] === 'none'
                 && $params['messages'][0]['content'][1]['image_url']['detail'] === 'low';
         });
     }

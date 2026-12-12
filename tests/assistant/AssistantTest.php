@@ -7,8 +7,9 @@ require_once __DIR__ . '/../../export/inc/assistant/Assistant.php';
 use app\Application;
 use assistant\ChatClient;
 use assistant\ChatException;
-use OpenAI\Responses\Chat\CreateResponse;
+use OpenAI\Responses\Responses\CreateResponse;
 use OpenAI\Testing\ClientFake;
+use OpenAI\Testing\Enums\OverrideStrategy;
 use UprzejmieDonosze\Tests\DatabaseTestCase;
 use user\User;
 
@@ -42,17 +43,23 @@ class AssistantTest extends DatabaseTestCase
         return $user;
     }
 
+    private static function response(array $output): CreateResponse
+    {
+        // Replace: domyślne scalanie zostawiłoby w `output` pozycje z fixture'a biblioteki
+        return CreateResponse::fake(['output' => $output, 'usage' => ['input_tokens' => 10, 'input_tokens_details' => ['cached_tokens' => 0],
+            'output_tokens' => 5, 'output_tokens_details' => ['reasoning_tokens' => 0], 'total_tokens' => 15]], strategy: OverrideStrategy::Replace);
+    }
+
     private static function text(string $content): CreateResponse
     {
-        return CreateResponse::fake(['choices' => [['message' => ['role' => 'assistant', 'content' => $content], 'finish_reason' => 'stop']],
-            'usage' => ['prompt_tokens' => 10, 'completion_tokens' => 5, 'total_tokens' => 15]]);
+        return self::response([['type' => 'message', 'id' => 'msg_1', 'status' => 'completed', 'role' => 'assistant',
+            'content' => [['type' => 'output_text', 'text' => $content, 'annotations' => []]]]]);
     }
 
     private static function toolCall(string $name, array $args, string $id = 'call_1'): CreateResponse
     {
-        return CreateResponse::fake(['choices' => [['message' => ['role' => 'assistant', 'content' => null, 'tool_calls' => [
-            ['id' => $id, 'type' => 'function', 'function' => ['name' => $name, 'arguments' => json_encode($args)]],
-        ]], 'finish_reason' => 'tool_calls']]]);
+        return self::response([['type' => 'function_call', 'id' => "fc_$id", 'call_id' => $id, 'name' => $name,
+            'arguments' => json_encode($args), 'status' => 'completed']]);
     }
 
     public function testPlainAnswerIsSavedAndRendered(): void
@@ -66,10 +73,10 @@ class AssistantTest extends DatabaseTestCase
         $this->assertArrayNotHasKey('tokens', $reply['meta']); // koszty zostają w bazie
         $this->assertArrayNotHasKey('costUsd', $reply['meta']);
 
-        // gpt-5-mini: 10 tokenów wejścia po 0.25 i 5 wyjścia po 2.00 USD / 1 mln
+        // gpt-6.1-terra: 10 tokenów wejścia po 1.00 i 5 wyjścia po 5.00 USD / 1 mln
         $stored = \chat\history(self::EMAIL)[1]['meta'];
         $this->assertSame(['prompt' => 10, 'completion' => 5], $stored['tokens']);
-        $this->assertEqualsWithDelta(0.0000125, $stored['costUsd'], 1e-9);
+        $this->assertEqualsWithDelta(0.000035, $stored['costUsd'], 1e-9);
     }
 
     public function testToolRoundTripFeedsResultBackToModel(): void
@@ -86,11 +93,12 @@ class AssistantTest extends DatabaseTestCase
         $this->assertMatchesRegularExpression('/^[0-9a-f]{6}$/', $stored['trace']);
         $this->assertContains('prd Art. 49', $stored['legal']);
         foreach (['prompt', 'trace', 'legal', 'knowledge', 'skills'] as $key) $this->assertArrayNotHasKey($key, $reply['meta']);
-        $fake->chat()->assertSent(function (string $method, array $params) {
+        $fake->responses()->assertSent(function (string $method, array $params) {
             static $n = 0;
-            if (++$n < 2) return true;
-            $tool = end($params['messages']);
-            return $tool['role'] === 'tool' && str_contains($tool['content'], 'Art. 49');
+            if (++$n < 2) return $params['store'] === false && $params['tools'][0]['name'] === 'search_knowledge';
+            [$call, $result] = array_slice($params['input'], -2);
+            return $call['type'] === 'function_call' && $result['type'] === 'function_call_output'
+                && $result['call_id'] === $call['call_id'] && str_contains($result['output'], 'Art. 49');
         });
     }
 

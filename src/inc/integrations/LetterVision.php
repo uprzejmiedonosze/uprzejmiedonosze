@@ -50,7 +50,7 @@ Shape:
       },
       "plate": "registration plate exactly as printed (may contain a space) or null",
       "vehicleMake": "make/model or null",
-      "date": "YYYY-MM-DD of the OFFENCE (not of the letter) or null; if the year is not printed use \"--MM-DD\"",
+      "date": "YYYY-MM-DD of the OFFENCE (not of the letter) or null; if the letter only gives the date of the citizen's report of this case (e.g. 'Zgłoszenie nr … z dn. 29.04.2026'), use that date; if the year is not printed use \"--MM-DD\"",
       "time": "HH:MM of the offence or null",
       "address": {"street": "street name without 'ul.' (and no house number) or null", "number": "house number or null", "city": "city or null"},
       "outcome": "$outcomes",

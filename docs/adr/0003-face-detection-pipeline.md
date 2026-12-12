@@ -9,7 +9,7 @@ Twarze są na ~0,5% zdjęć, więc precyzyjne (droższe) API dla każdego zdjęc
 ## Decyzja
 - `face-detect-consumer` (kolejka zasilana z `RecydywaStore::update()` dla tablic zgłoszonych przez >1 użytkownika)
   wywołuje `src/inc/integrations/FaceDetect.php`:
-  1. gpt-5-nano (`OPENAI_FACES_MODEL`, `detail: low`) tylko **liczy** twarze;
+  1. gpt-6-luna bez rozumowania (`OPENAI_FACES_MODEL`, `detail: low`; do 2026-12-11 gpt-5-nano) tylko **liczy** twarze;
   2. dopiero przy `count > 0` — Google Cloud Vision `FACE_DETECTION` (`GOOGLE_VISION_API_KEY`,
      **dedykowany klucz** ograniczony do Cloud Vision — nie używaj kluczy Maps/Firebase).
 - Ramki zapisywane znormalizowane (0..1) w `$app->faces->boxes` z `blurred: true`.

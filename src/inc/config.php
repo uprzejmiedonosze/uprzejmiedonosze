@@ -170,21 +170,22 @@ if (!defined('OPENAI_PROJECT')) define('OPENAI_PROJECT', getenv('OPENAI_PROJECT'
 // gpt-5-nano z lepszym promptem (bbox w pikselach, patrz visionPrompt()) bije gpt-4o-mini/low na
 // każdej metryce. Tablica/bbox auta odtąd z ALPR (patrz applyAlprPlate() w Vision.php), nie
 // z retry-crop LLM — stąd brak tu już OPENAI_VISION_CROP_*.
-if (!defined('OPENAI_VISION_MODEL'))            define('OPENAI_VISION_MODEL',            getenv('OPENAI_VISION_MODEL') ?: 'gpt-5-nano');
+// 2026-12-11 OpenAI wyłączyło gpt-5*: następcą jest gpt-6-luna (jeszcze bez powtórzonej ewaluacji).
+if (!defined('OPENAI_VISION_MODEL'))            define('OPENAI_VISION_MODEL',            getenv('OPENAI_VISION_MODEL') ?: 'gpt-6-luna');
 if (!defined('OPENAI_VISION_MAX_TOKENS'))       define('OPENAI_VISION_MAX_TOKENS',       (int)(getenv('OPENAI_VISION_MAX_TOKENS') ?: 8000));
 if (!defined('OPENAI_VISION_TIMEOUT'))          define('OPENAI_VISION_TIMEOUT',          (int)(getenv('OPENAI_VISION_TIMEOUT') ?: 90));
 if (!defined('OPENAI_VISION_DETAIL'))           define('OPENAI_VISION_DETAIL',           getenv('OPENAI_VISION_DETAIL') ?: 'high');
 
 // Rozpoznawanie pism z Policji/SM (src/inc/integrations/LetterVision.php): OCR drobnego druku, pieczątek i zdjęć pod kątem
-// wymaga mocniejszego modelu niż nano z analizy zdjęć zgłoszeń – do potwierdzenia ewaluacją (tools/letter_eval.php).
-if (!defined('OPENAI_LETTER_MODEL'))            define('OPENAI_LETTER_MODEL',            getenv('OPENAI_LETTER_MODEL') ?: 'gpt-5-mini');
+// to głównie tokeny wejścia, więc tani gpt-6-luna; jakość do potwierdzenia ewaluacją (tools/letter_eval.php).
+if (!defined('OPENAI_LETTER_MODEL'))            define('OPENAI_LETTER_MODEL',            getenv('OPENAI_LETTER_MODEL') ?: 'gpt-6-luna');
 if (!defined('OPENAI_LETTER_MAX_TOKENS'))       define('OPENAI_LETTER_MAX_TOKENS',       (int)(getenv('OPENAI_LETTER_MAX_TOKENS') ?: 12000));
 if (!defined('LETTER_RATE_MAX'))                define('LETTER_RATE_MAX',                (int)(getenv('LETTER_RATE_MAX') ?: 20));
 if (!defined('LETTER_RATE_WINDOW'))             define('LETTER_RATE_WINDOW',             (int)(getenv('LETTER_RATE_WINDOW') ?: 3600));
 
 // Asystent AI na stronie (src/inc/assistant/): czat z bazą wiedzy, aktami prawnymi i zgłoszeniami użytkownika (tool calling).
 // Rozmowa jest zapisywana w store.sqlite (store/ChatStore.php); w kontekst LLM trafia ostatnie CHAT_CONTEXT_MESSAGES wiadomości.
-if (!defined('OPENAI_CHAT_MODEL'))              define('OPENAI_CHAT_MODEL',              getenv('OPENAI_CHAT_MODEL') ?: 'gpt-5-mini');
+if (!defined('OPENAI_CHAT_MODEL'))              define('OPENAI_CHAT_MODEL',              getenv('OPENAI_CHAT_MODEL') ?: 'gpt-6.1-terra');
 if (!defined('OPENAI_CHAT_MAX_TOKENS'))         define('OPENAI_CHAT_MAX_TOKENS',         (int)(getenv('OPENAI_CHAT_MAX_TOKENS') ?: 4000));
 if (!defined('OPENAI_CHAT_TIMEOUT'))            define('OPENAI_CHAT_TIMEOUT',            (int)(getenv('OPENAI_CHAT_TIMEOUT') ?: 60));
 if (!defined('CHAT_CONTEXT_MESSAGES'))          define('CHAT_CONTEXT_MESSAGES',          (int)(getenv('CHAT_CONTEXT_MESSAGES') ?: 20));
@@ -201,7 +202,7 @@ if (!defined('CHAT_RATE_WINDOW'))               define('CHAT_RATE_WINDOW',      
 
 // Bramka wykrywania twarzy w face-detect-consumer (src/inc/integrations/FaceDetect.php): tylko liczy
 // twarze, bboxy do blura daje Google Vision. Osobny klucz ograniczony do Cloud Vision API.
-if (!defined('OPENAI_FACES_MODEL'))             define('OPENAI_FACES_MODEL',             getenv('OPENAI_FACES_MODEL') ?: 'gpt-5-nano');
+if (!defined('OPENAI_FACES_MODEL'))             define('OPENAI_FACES_MODEL',             getenv('OPENAI_FACES_MODEL') ?: 'gpt-6-luna');
 if (!defined('GOOGLE_VISION_API_KEY'))          define('GOOGLE_VISION_API_KEY',          getenv('GOOGLE_VISION_API_KEY') ?: '');
 
 // Etap `wip` (POST /api/rest/photos): limit zdjęć wysyłanych przez jednego użytkownika.

@@ -6,8 +6,9 @@ require_once __DIR__ . '/../../export/inc/handlers/AbstractHandler.php';
 require_once __DIR__ . '/../../export/inc/handlers/ChatHandler.php';
 
 use assistant\ChatClient;
-use OpenAI\Responses\Chat\CreateResponse;
+use OpenAI\Responses\Responses\CreateResponse;
 use OpenAI\Testing\ClientFake;
+use OpenAI\Testing\Enums\OverrideStrategy;
 use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use UprzejmieDonosze\Tests\DatabaseTestCase;
@@ -56,7 +57,7 @@ class ChatHandlerTest extends DatabaseTestCase
 
     public function testSendThenHistoryThenUnreadThenClear(): void
     {
-        ChatClient::set(new ClientFake([CreateResponse::fake(['choices' => [['message' => ['role' => 'assistant', 'content' => 'Odpowiedź'], 'finish_reason' => 'stop']]])]));
+        ChatClient::set(new ClientFake([self::answer('Odpowiedź')]));
         $sent = $this->call('send', ['message' => 'Cześć']);
         $this->assertSame('Odpowiedź', $sent['message']['content']);
 
@@ -82,7 +83,7 @@ class ChatHandlerTest extends DatabaseTestCase
     public function testFormerPatronCanChat(): void
     {
         $this->setPatrons([self::EMAIL => false]);
-        ChatClient::set(new ClientFake([CreateResponse::fake(['choices' => [['message' => ['role' => 'assistant', 'content' => 'Hej'], 'finish_reason' => 'stop']]])]));
+        ChatClient::set(new ClientFake([self::answer('Hej')]));
         $this->assertSame('Hej', $this->call('send', ['message' => 'Cześć'])['message']['content']);
         $this->assertSame(0, $this->call('unread')['unread']);
     }
@@ -93,7 +94,7 @@ class ChatHandlerTest extends DatabaseTestCase
         $user = new User();
         $user->data->email = $outsider;
         $this->assertTrue(\assistant\isAvailable($user));
-        ChatClient::set(new ClientFake([CreateResponse::fake(['choices' => [['message' => ['role' => 'assistant', 'content' => 'Hej'], 'finish_reason' => 'stop']]])]));
+        ChatClient::set(new ClientFake([self::answer('Hej')]));
         $this->assertSame('Hej', $this->call('send', ['message' => 'Cześć'], [], $outsider)['message']['content']);
         $this->assertFalse($this->call('unread', [], [], $outsider)['canAttach']);
         try {
@@ -131,5 +132,11 @@ class ChatHandlerTest extends DatabaseTestCase
         } catch (\Exception $e) {
             $this->assertSame(400, $e->getCode());
         }
+    }
+
+    private static function answer(string $content): CreateResponse
+    {
+        return CreateResponse::fake(['output' => [['type' => 'message', 'id' => 'msg_1', 'status' => 'completed', 'role' => 'assistant',
+            'content' => [['type' => 'output_text', 'text' => $content, 'annotations' => []]]]]], strategy: OverrideStrategy::Replace);
     }
 }

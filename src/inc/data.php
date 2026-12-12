@@ -283,6 +283,8 @@ Nie można zignorować także kilkuset głosów obywateli, którzy wzięli udzia
 EOD;
 
 $MODEL_PRICING = [
+    'gpt-6-luna' => ['prompt' => 0.10, 'completion' => 0.50],
+    'gpt-6.1-terra' => ['prompt' => 1.00, 'completion' => 5.00],
     'gpt-5-nano' => ['prompt' => 0.05, 'completion' => 0.40],
     'gpt-5-mini' => ['prompt' => 0.25, 'completion' => 2.00],
     'gpt-4o-mini' => ['prompt' => 0.15, 'completion' => 0.60],

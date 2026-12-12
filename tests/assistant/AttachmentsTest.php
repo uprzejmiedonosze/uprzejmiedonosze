@@ -7,8 +7,9 @@ require_once __DIR__ . '/../../export/inc/assistant/Assistant.php';
 use assistant\ChatClient;
 use assistant\ChatException;
 use cache\Type;
-use OpenAI\Responses\Chat\CreateResponse;
+use OpenAI\Responses\Responses\CreateResponse;
 use OpenAI\Testing\ClientFake;
+use OpenAI\Testing\Enums\OverrideStrategy;
 use quota\QuotaExceededException;
 use UprzejmieDonosze\Tests\DatabaseTestCase;
 use user\User;
@@ -78,7 +79,8 @@ class AttachmentsTest extends DatabaseTestCase
 
     private static function ok(string $content = 'Widzę plik.'): CreateResponse
     {
-        return CreateResponse::fake(['choices' => [['message' => ['role' => 'assistant', 'content' => $content], 'finish_reason' => 'stop']]]);
+        return CreateResponse::fake(['output' => [['type' => 'message', 'id' => 'msg_1', 'status' => 'completed', 'role' => 'assistant',
+            'content' => [['type' => 'output_text', 'text' => $content, 'annotations' => []]]]]], strategy: OverrideStrategy::Replace);
     }
 
     private function used(): int
@@ -118,11 +120,11 @@ class AttachmentsTest extends DatabaseTestCase
 
         $this->assertSame($before + 1, $this->used());
         $this->assertSame([['name' => 'znak.jpg', 'type' => 'image']], \chat\history(self::EMAIL)[0]['meta']['attachments']);
-        $fake->chat()->assertSent(function (string $method, array $params) {
-            $parts = end($params['messages'])['content'];
-            return $parts[0] === ['type' => 'text', 'text' => 'Co to za znak?']
-                && $parts[1]['type'] === 'image_url'
-                && str_starts_with($parts[1]['image_url']['url'], 'data:image/jpeg;base64,');
+        $fake->responses()->assertSent(function (string $method, array $params) {
+            $parts = end($params['input'])['content'];
+            return $parts[0] === ['type' => 'input_text', 'text' => 'Co to za znak?']
+                && $parts[1]['type'] === 'input_image'
+                && str_starts_with($parts[1]['image_url'], 'data:image/jpeg;base64,');
         });
     }
 
@@ -143,10 +145,10 @@ class AttachmentsTest extends DatabaseTestCase
         $before = $this->used();
         \assistant\reply($this->user(), 'Co w piśmie?', [self::pdf()]);
         $this->assertSame($before + 1, $this->used());
-        $fake->chat()->assertSent(function (string $method, array $params) {
-            $part = end($params['messages'])['content'][1];
-            return $part['type'] === 'file' && $part['file']['filename'] === 'pismo.pdf'
-                && str_starts_with($part['file']['file_data'], 'data:application/pdf;base64,');
+        $fake->responses()->assertSent(function (string $method, array $params) {
+            $part = end($params['input'])['content'][1];
+            return $part['type'] === 'input_file' && $part['filename'] === 'pismo.pdf'
+                && str_starts_with($part['file_data'], 'data:application/pdf;base64,');
         });
     }
 

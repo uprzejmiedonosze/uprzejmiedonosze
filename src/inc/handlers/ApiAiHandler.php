@@ -17,8 +17,7 @@ class ApiAiHandler extends \AbstractHandler {
     private string $project = \OPENAI_PROJECT;
 
     public function __construct() {
-        // 'gpt-3.5-turbo' 'gpt-5-nano' 'gpt-5-mini':
-        $this->model = isProd() ? 'gpt-5-mini' : 'gpt-3.5-turbo';
+        $this->model = isProd() ? 'gpt-6.1-terra' : 'gpt-3.5-turbo';
     }
 
     protected function jsonResponse(Response $response, $data = null, int $status = 200): Response {

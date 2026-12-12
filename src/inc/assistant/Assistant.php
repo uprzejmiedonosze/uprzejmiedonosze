@@ -88,22 +88,51 @@ function buildMessages(\user\User $user, array $attachments = []): array {
     return $messages;
 }
 
-/** @return array<string,mixed> */
-function completionParams(array $messages, bool $withTools): array {
-    $params = ['model' => OPENAI_CHAT_MODEL, 'messages' => $messages];
-    // Rodzina „reasoning” ma inny kontrakt parametrów niż klasyczne modele — patrz komentarz w \vision\chat().
-    if (preg_match('/^(gpt-5|o1|o3|o4)/', OPENAI_CHAT_MODEL)) {
-        $params['max_completion_tokens'] = OPENAI_CHAT_MAX_TOKENS;
-        $params['reasoning_effort'] = 'low';
+/**
+ * Parametry wywołania Responses API (gpt-6.1-terra nie obsługuje narzędzi przez Chat Completions).
+ * `store: false` — rozmowy nie zostają po stronie OpenAI; dlatego rozumowanie wraca do nas zaszyfrowane
+ * i w pętli narzędzi trzeba je odesłać (replayItems()).
+ * @param list<array<string,mixed>> $input
+ * @return array<string,mixed>
+ */
+function responseParams(string $instructions, array $input, bool $withTools): array {
+    $params = [
+        'model' => OPENAI_CHAT_MODEL,
+        'instructions' => $instructions,
+        'input' => $input,
+        'max_output_tokens' => OPENAI_CHAT_MAX_TOKENS,
+        'store' => false,
+    ];
+    // Rodzina „reasoning” nie przyjmuje temperature, klasyczne modele nie przyjmują reasoning.
+    if (preg_match('/^(gpt-[56]|o1|o3|o4)/', OPENAI_CHAT_MODEL)) {
+        $params['reasoning'] = ['effort' => 'low'];
+        $params['include'] = ['reasoning.encrypted_content'];
     } else {
-        $params['max_tokens'] = OPENAI_CHAT_MAX_TOKENS;
         $params['temperature'] = 0.3;
     }
     if ($withTools) {
-        $params['tools'] = tools\definitions();
+        // Responses API ma płaską definicję funkcji; strict=false, bo część parametrów narzędzi jest opcjonalna.
+        $params['tools'] = array_map(fn($t) => ['type' => 'function', 'strict' => false] + $t['function'], tools\definitions());
         $params['tool_choice'] = 'auto';
     }
     return $params;
+}
+
+/**
+ * Elementy odpowiedzi modelu, które trzeba odesłać w następnej rundzie razem z wynikami narzędzi.
+ * @return list<array<string,mixed>>
+ */
+function replayItems(array $output): array {
+    $items = [];
+    foreach ($output as $o) {
+        if ($o->type === 'reasoning') {
+            $items[] = ['type' => 'reasoning', 'id' => $o->id, 'summary' => array_map(fn($s) => $s->toArray(), $o->summary),
+                'encrypted_content' => $o->encryptedContent];
+        } elseif ($o->type === 'function_call') {
+            $items[] = ['type' => 'function_call', 'call_id' => $o->callId, 'name' => $o->name, 'arguments' => $o->arguments];
+        }
+    }
+    return $items;
 }
 
 /**
@@ -133,31 +162,28 @@ function runModel(\user\User $user, array $messages, string $traceId = '', array
     $contact = false;
     $usage = ['prompt' => 0, 'completion' => 0];
     $sources = ['knowledge' => [], 'legal' => [], 'skills' => []];
+    $instructions = (string)array_shift($messages)['content']; // prompt systemowy z buildMessages()
 
     for ($round = 0; ; $round++) {
         $final = $round >= CHAT_MAX_TOOL_ROUNDS; // limit rund: ostatnie wywołanie bez narzędzi wymusza odpowiedź tekstową
-        $params = completionParams($messages, !$final);
-        if ($final) $messages[] = ['role' => 'system', 'content' => 'Osiągnięto limit wywołań narzędzi. Odpowiedz teraz na podstawie zebranych danych.'];
-        $params['messages'] = $messages;
+        $params = responseParams($instructions, $messages, !$final);
+        if ($final) $params['input'][] = ['role' => 'developer', 'content' => 'Osiągnięto limit wywołań narzędzi. Odpowiedz teraz na podstawie zebranych danych.'];
 
-        $resp = $client->chat()->create($params);
-        $usage['prompt'] += $resp->usage->promptTokens ?? 0;
-        $usage['completion'] += $resp->usage->completionTokens ?? 0;
-        $msg = $resp->choices[0]->message;
-        $calls = $msg->toolCalls ?? [];
+        $resp = $client->responses()->create($params);
+        $usage['prompt'] += $resp->usage->inputTokens ?? 0;
+        $usage['completion'] += $resp->usage->outputTokens ?? 0;
+        $calls = array_values(array_filter($resp->output, fn($o) => $o->type === 'function_call'));
 
         if (!$calls || $final) {
-            $text = trim((string)($msg->content ?? ''));
-            if ($text === '') throw new \RuntimeException('pusta odpowiedź modelu (finish=' . ($resp->choices[0]->finishReason ?? '?') . ')');
+            $text = trim((string)$resp->outputText);
+            if ($text === '') throw new \RuntimeException('pusta odpowiedź modelu (status=' . ($resp->incompleteDetails?->reason ?? $resp->status) . ')');
             return [$text, $used, $contact, $usage, array_map(fn($l) => array_values(array_unique($l)), array_filter($sources)), $round + 1];
         }
 
-        $messages[] = ['role' => 'assistant', 'content' => $msg->content, 'tool_calls' => array_map(fn($c) => [
-            'id' => $c->id, 'type' => 'function',
-            'function' => ['name' => $c->function->name, 'arguments' => $c->function->arguments]], $calls)];
+        array_push($messages, ...replayItems($resp->output));
         foreach ($calls as $call) {
-            $name = $call->function->name;
-            $args = json_decode($call->function->arguments ?: '{}', true);
+            $name = $call->name;
+            $args = json_decode($call->arguments ?: '{}', true);
             $result = tools\execute($name, is_array($args) ? $args : [], $user);
             $used[] = $name;
             $reportIds += tools\reportIds($result);
@@ -165,8 +191,8 @@ function runModel(\user\User $user, array $messages, string $traceId = '', array
             foreach ($found as $kind => $items) array_push($sources[$kind], ...$items);
             trace($traceId, 'runda ' . ($round + 1) . " → $name " . json_encode($args ?: new \stdClass, JSON_UNESCAPED_UNICODE) . " → $summary");
             if ($name === 'escalate_to_contact') $contact = true;
-            $messages[] = ['role' => 'tool', 'tool_call_id' => $call->id,
-                'content' => tools\clip(json_encode($result, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), tools\RESULT_MAX_CHARS)];
+            $messages[] = ['type' => 'function_call_output', 'call_id' => $call->callId,
+                'output' => tools\clip(json_encode($result, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), tools\RESULT_MAX_CHARS)];
         }
     }
 }
