@@ -37,7 +37,7 @@ Pozycje jeszcze niedostępne pomiń albo oznacz w treści („na iPhone wkrótce
 **4. Napisz post**
 
 Po polsku, do kierowców–sąsiadów, nie do programistów: pierwsze zdanie mówi, co nowego zyskuje użytkownik, potem
-2–5 punktów (mogą być z emoji), bez nazw technicznych i bez przesady. Do ok. 800 znaków. Bez zmyślania: każde zdanie
+2–5 punktów, bez nazw technicznych i bez przesady. Do ok. 800 znaków. Bez zmyślania: każde zdanie
 ma pokrycie w dzienniku. Tablic rejestracyjnych, zdjęć i danych użytkowników nie dodawaj.
 
 Na końcu treści dodaj link (post jest zdjęciem, więc link musi być w tekście):
