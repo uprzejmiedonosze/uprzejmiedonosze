@@ -102,7 +102,7 @@ class RecydywaStoreTest extends DatabaseTestCase
         $app = $this->getApp();
         $_SESSION['user_id'] = 1;
         \app\save($app);
-        $detailed = \recydywa\getDetailed($app->carInfo->plateId, false);
+        $detailed = \recydywa\getDetailed($app->carInfo->plateId);
         self::assertIsObject($detailed);
         self::assertIsArray($detailed->apps);
         self::assertEquals(1, count($detailed->apps));
@@ -148,6 +148,22 @@ class RecydywaStoreTest extends DatabaseTestCase
         self::assertStringContainsString('innej osoby', $detailed->lastTicket);
     }
 
+    public function testGetDetailedQuotesOnlyCaseNumberInSuggestion(): void
+    {
+        $this->saveReport('k2-fined', 'them@example.com', 'K2TEST3', '2026-01-01T10:00:00', 'UD/77/3', 'RSOW 12/26');
+        $this->saveReport('k2-now', 'me@example.com', 'K2TEST3', '2026-02-01T10:00:00', 'UD/88/3', '');
+        $_SESSION['user_email'] = 'me@example.com';
+        $_SESSION['user_id'] = 'uid-me@example.com';
+
+        $json = json_encode(\recydywa\getDetailed('K2TEST3', \app\get('k2-now')), JSON_UNESCAPED_SLASHES);
+
+        self::assertStringContainsString('nr sprawy RSOW 12/26', $json);
+        foreach (['them@example.com', 'UD/77', '01.01.2026'] as $secret) {
+            // lastTicket ma własny, starszy format daty (d.MM.y)
+            self::assertStringNotContainsString($secret, $json, "poza białą listą: $secret");
+        }
+    }
+
     public function testGetDetailedShowsNumbersOfOwnLastTicket(): void
     {
         $this->saveReport('k2-own-only', 'me@example.com', 'K2TEST2', '2026-02-01T10:00:00', 'UD/88/2', 'SM-MINE');
@@ -157,6 +173,122 @@ class RecydywaStoreTest extends DatabaseTestCase
 
         self::assertStringContainsString('UD/88/2', $detailed->lastTicket);
         self::assertStringContainsString('SM-MINE', $detailed->lastTicket);
+    }
+
+    /** Report for the pure suggestion() tests: not saved, only the fields it reads. */
+    private function report(string $date, string $email = 'me@example.com', string $status = 'confirmed-waiting',
+        string $externalId = '', ?string $decidedAt = null, int $category = 8): Application
+    {
+        static $seq = 0;
+        $json = ['id' => 'sug-' . ++$seq, 'date' => "{$date}T10:00:00", 'status' => $status, 'category' => $category,
+            'smCity' => 'szczecin', 'stopAgresji' => false, 'externalId' => $externalId, 'comments' => [], 'extensions' => [],
+            'user' => ['sex' => 'm'],
+            'statusHistory' => $decidedAt ? ["{$decidedAt}T10:00:00" => ['old' => 'confirmed-waiting', 'new' => $status]] : []];
+        return Application::withJson(json_encode($json), $email);
+    }
+
+    /** @param Application[] $prior */
+    private function suggest(array $prior, string $sex = 'm', string $now = '2026-12-12'): array
+    {
+        $current = $this->report($now);
+        $sentences = \recydywa\suggestion([...$prior, $current], $current, 'me@example.com', SEXSTRINGS[$sex]);
+        return array_column($sentences, 'text', 'key');
+    }
+
+    public function testSuggestionNeedsMoreThanOneReportWithoutOutcome(): void
+    {
+        self::assertSame([], $this->suggest([]));
+        self::assertSame([], $this->suggest([$this->report('2026-11-01')]));
+        self::assertSame([], $this->suggest([$this->report('2026-11-01', 'them@example.com')]));
+        // later than the current report, so not part of its history
+        self::assertSame([], $this->suggest([$this->report('2026-12-20'), $this->report('2026-12-21')]));
+    }
+
+    public function testSuggestionForOwnReportsUsesReportersGender(): void
+    {
+        $prior = [$this->report('2025-04-10'), $this->report('2026-10-30'), $this->report('2026-11-25')];
+
+        $text = $this->suggest($prior, 'f');
+
+        self::assertSame('Nieprawidłowe parkowanie tego pojazdu zgłosiłam już 3 razy (po raz pierwszy 10.04.2025, ostatnio 25.11.2026).', $text['scale']);
+        self::assertSame('Z tego 2 razy w ciągu ostatnich 3 miesięcy.', $text['recent']);
+        self::assertStringContainsString('zgłosiłam/em', $this->suggest($prior, '?')['scale']);
+    }
+
+    public function testSuggestionSaysParkingOnlyForParkingViolations(): void
+    {
+        $text = $this->suggest([$this->report('2026-01-01'), $this->report('2026-02-01', category: 18)]);
+
+        self::assertSame('Ten pojazd zgłaszałem już 2 razy (po raz pierwszy 01.01.2026, ostatnio 01.02.2026).', $text['scale']);
+    }
+
+    public function testSuggestionNamesSharedDateOnce(): void
+    {
+        $text = $this->suggest([$this->report('2026-09-30'), $this->report('2026-09-30')]);
+
+        self::assertSame('Nieprawidłowe parkowanie tego pojazdu zgłosiłem już 2 razy (30.09.2026).', $text['scale']);
+    }
+
+    public function testSuggestionGivesNoDatesOfOtherReporters(): void
+    {
+        $text = $this->suggest([
+            $this->report('2026-01-01', 'them@example.com', 'confirmed-fined', 'rsow 12/26', '2026-03-01'),
+            $this->report('2026-02-02', 'them@example.com', 'confirmed-instructed'),
+        ]);
+
+        self::assertSame('Pojazd o tym numerze rejestracyjnym był już zgłaszany 2 razy przez inną osobę.', $text['scale']);
+        self::assertStringContainsString('nr sprawy RSOW 12/26), niestety nie zmieniło', $text['outcome']);
+        self::assertStringContainsString('parkowanie z dala od krawędzi jezdni', $text['outcome']);
+        self::assertSame('Łącznie odnotowano: 1 mandat i 1 pouczenie.', $text['total']);
+        self::assertStringNotContainsString('2026', implode(' ', $text));
+    }
+
+    public function testSuggestionCountsMineAndOthers(): void
+    {
+        $text = $this->suggest([
+            $this->report('2026-03-01', 'a@example.com'),
+            $this->report('2026-04-01', 'b@example.com'),
+            $this->report('2026-05-01'),
+        ]);
+
+        self::assertSame('Pojazd o tym numerze rejestracyjnym był już zgłaszany 3 razy przez 3 niezależne osoby, w tym 1 raz przeze mnie (01.05.2026).', $text['scale']);
+    }
+
+    public function testSuggestionClaimsRepetitionOnlyAfterTheOutcomeWasKnown(): void
+    {
+        $text = $this->suggest([$this->report('2026-11-01', status: 'confirmed-fined', decidedAt: '2026-12-30')]);
+
+        self::assertSame('Ten pojazd zgłaszałem już wcześniej (01.11.2026).', $text['scale']);
+        self::assertStringContainsString('mandat za wykroczenie z 01.11.2026', $text['outcome']);
+        self::assertStringNotContainsString('nie zmieniło', $text['outcome']);
+    }
+
+    public function testSuggestionPrefersOutcomeFromTheLastYear(): void
+    {
+        $text = $this->suggest([
+            $this->report('2024-01-01', status: 'confirmed-fined', externalId: 'RSOW-1/24'),
+            $this->report('2026-09-01', status: 'confirmed-instructed', externalId: 'RSOW-2/26'),
+        ]);
+
+        self::assertStringContainsString('pouczenie za wykroczenie z 01.09.2026', $text['outcome']);
+    }
+
+    public function testSuggestionCallsDriverUnpunishedOnlyWithResolvedCases(): void
+    {
+        $waiting = [$this->report('2026-01-01'), $this->report('2026-02-01'), $this->report('2026-03-01')];
+        self::assertArrayNotHasKey('unpunished', $this->suggest($waiting));
+
+        $ignored = $this->report('2026-04-01', status: 'confirmed-ignored');
+        self::assertArrayNotHasKey('unpunished', $this->suggest([$waiting[0], $ignored]));
+        self::assertStringContainsString('w jedynej rozpatrzonej', $this->suggest([...$waiting, $ignored])['unpunished']);
+    }
+
+    public function testSuggestionDropsMessyCaseNumbers(): void
+    {
+        foreach (['A-1/26 A-2/26', 'sprawa umorzona, patrz pismo', 'SM', '<b>1/26</b>'] as $messy) {
+            $text = $this->suggest([$this->report('2026-09-01', 'them@example.com', 'confirmed-fined', $messy)]);
+            self::assertStringNotContainsString('nr sprawy', $text['outcome'], $messy);
+        }
     }
 
     public function testAddToGallery(): void

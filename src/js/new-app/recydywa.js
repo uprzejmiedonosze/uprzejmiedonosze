@@ -1,11 +1,16 @@
+import { cleanPlate, renderSuggestion } from './recydywa-suggestion'
 import Api from '../lib/Api'
 import { num } from '../lib/format'
 
-export async function updateRecydywa(appId) {
+/** @param {string} [typedPlate] numer poprawiony ręcznie, jeszcze niezapisany w zgłoszeniu */
+export async function updateRecydywa(appId, typedPlate) {
     const overlay = document.querySelector(".recydywa-overlay")
     const details = document.querySelector(".recydywa-details")
 
-    const recydywa = await getRecydywa(appId)
+    const plateId = typedPlate === undefined ? undefined : cleanPlate(typedPlate)
+    // pusty numer nie ma historii
+    const recydywa = plateId === '' ? { apps: [], plateId, suggestion: [] } : await getRecydywa(appId, plateId)
+    renderSuggestion(recydywa)
     const appsCnt = recydywa?.apps.length || 0
     const onlyme = (recydywa?.apps.filter(item => !item.owner).length || 0) == 0
     const uniqueUsers = new Set(recydywa?.apps.map(item => item.reporter)).size
@@ -93,8 +98,9 @@ export async function updateRecydywa(appId) {
     }
 }
 
-async function getRecydywa(appId) {
-    const api = new Api(`/api/app/${appId}/recydywa`)
+async function getRecydywa(appId, plateId) {
+    const query = plateId ? `?plateId=${encodeURIComponent(plateId)}` : ''
+    const api = new Api(`/api/app/${appId}/recydywa${query}`)
     try {
         return await api.getJson()
     } catch (err) {

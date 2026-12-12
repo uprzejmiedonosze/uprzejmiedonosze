@@ -84,6 +84,11 @@ tablicy z `get()`. `store()` czyści `UserStats` kont ze zmianą statusu lub kwo
 Nowe narzędzie = wpis w `tools\definitions()` + gałąź w `tools\execute()` (tożsamość z `$user`, nigdy z argumentów modelu).
 Test: `ClientFake` przez `assistant\ChatClient::set()`, korpus przez `assistant\corpus\setRoot()`.
 
+**Sugestia opisu recydywy** — `store/RecydywaSuggestion.php` (`\recydywa\suggestion`), zwracana w `getDetailed()` i pokazywana
+w ramce recydywy pod zdjęciem w `/app/new` (`js/new-app/recydywa-suggestion.js`). Tekst trafia do pisma: z cudzych zgłoszeń wolno użyć
+tylko liczb, jednostki i numeru sprawy (regulamin), nigdy dat ani danych zgłaszającego. Nazwy wykroczeń to
+`recidivismLabel` w `categories.json`.
+
 **Nowa integracja zewnętrzna** — plik w `integrations/`, klucz przez `config.php`, odpowiedzi cache'uj w `\cache\…`
 (wzór: `\cache\alpr`, `\cache\geo`), błędy przez `log_error` + wyjątek, nie `die`.
 

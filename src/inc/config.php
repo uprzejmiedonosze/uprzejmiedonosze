@@ -307,6 +307,8 @@ const ODDZIALY_TERENOWE = array(
 const SEXSTRINGS = Array (
     '?' => [
         "bylam" => "byłam/em",
+        "zglosilam" => "zgłosiłam/em",
+        "zglaszalam" => "zgłaszałam/em",
         "bylas" => "byłaś/eś",
         "swiadoma" => "świadoma/y",
         "wykonalam" => "wykonałam/em",
@@ -342,6 +344,8 @@ const SEXSTRINGS = Array (
     ],
     'm' => [
         "bylam" => "byłem",
+        "zglosilam" => "zgłosiłem",
+        "zglaszalam" => "zgłaszałem",
         "bylas" => "byłeś",
         "swiadoma" => "świadomy",
         "wykonalam" => "wykonałem",
@@ -377,6 +381,8 @@ const SEXSTRINGS = Array (
     ],
     'f' => [
         "bylam" => "byłam",
+        "zglosilam" => "zgłosiłam",
+        "zglaszalam" => "zgłaszałam",
         "bylas" => "byłaś",
         "swiadoma" => "świadoma",
         "wykonalam" => "wykonałam",

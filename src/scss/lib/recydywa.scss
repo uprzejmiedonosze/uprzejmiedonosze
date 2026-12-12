@@ -1,5 +1,6 @@
 @use 'variables';
 @use 'icons';
+@use 'tokens';
 
 .recydywa {
     background-color: variables.$recydywaBg;
@@ -214,5 +215,53 @@
         overflow-y: scroll;
         height: calc(100vh - 1em - variables.$headerHeight);
         overflow-y: scroll;
+    }
+}
+
+.recydywa-suggestion {
+    margin-bottom: 1em;
+
+    // reguła `*` z typography.scss zeruje font-style, także na <em> i jego dzieciach
+    em,
+    em * {
+        font-style: italic;
+    }
+
+    &[hidden] {
+        display: none;
+    }
+
+    .button {
+        margin: 0;
+    }
+
+    .recydywa-suggestion-link {
+        padding: 0;
+        border: none;
+        background: none;
+        color: tokens.$mpr-primary;
+        text-decoration: underline;
+        cursor: pointer;
+    }
+
+    .recydywa-suggestion-done {
+        display: none;
+    }
+
+    &.added {
+        .recydywa-suggestion-offer {
+            display: none;
+        }
+
+        .recydywa-suggestion-done {
+            display: block;
+        }
+    }
+}
+
+.recydywa.recydywa-details.has-suggestion {
+    .recydywa-lastTicket,
+    .recydywa-hint {
+        display: none;
     }
 }

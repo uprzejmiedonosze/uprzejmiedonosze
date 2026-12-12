@@ -1,5 +1,6 @@
 <?PHP namespace recydywa;
 require(__DIR__ . '/../dataclasses/Recydywa.php');
+require(__DIR__ . '/RecydywaSuggestion.php');
 
 use app\Application;
 use cache\Type;
@@ -53,7 +54,8 @@ function delete(string $plateId) {
     \store\delete(TABLE, "$cleanPlateId v2");
 }
 
-function getDetailed(string $plateId): JSONObject {
+/** $current — zgłoszenie, do którego komentarza ma trafić sugestia; bez niego sugestii nie ma. */
+function getDetailed(string $plateId, ?Application $current = null): JSONObject {
     $sql = <<<SQL
     select json_extract(value, '$.status'),
         json_extract(value, '$.externalId'),
@@ -93,6 +95,9 @@ function getDetailed(string $plateId): JSONObject {
     $ret->lastTicket = lastTicket($apps);
     $ret->isPresentInGallery = isPresentInGallery($apps);
     $ret->plateId = cleanPlateId($plateId);
+    $ret->suggestion = $current && !in_array($ret->plateId, ['', 'BRAK'])
+        ? suggestion(\app\byPlate($plateId), $current, $currentEmail, $current->guessUserSex())
+        : [];
     return $ret;
 }
 
@@ -100,6 +105,7 @@ function getDetailed(string $plateId): JSONObject {
  * Entries of getDetailed() as sent to the client: only whether the report is the viewer's own and an
  * identifier of its reporter (`r1`, `r2`…) that is valid within this one response, so the client can
  * count distinct reporters. No email, UD number, case number or date of anyone else's report.
+ * The only exception is `suggestion`, which may quote a case number (allowed by the terms), see suggestion().
  */
 function publicPlateEntries(array $apps): array {
     $reporters = [];

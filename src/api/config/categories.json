@@ -2,6 +2,7 @@
     "26": {
         "title": "Zastawienie chodnika",
         "short": "Pojazd utrudniał ruch pieszych lub zostawił mniej niż 1,5m na przejście chodnikiem",
+        "recidivismLabel": "zastawienie chodnika",
         "formal": "Pojazd był zaparkowany częściowo na drodze dla pieszych bez pozostawienia 1.5 metrowego przejścia dla pieszych chodnikiem (art. 47. 1 prd).",
         "informal": "Zastawienie chodnika",
         "desc": "<p>Sprawdź najpierw, czy nie ma oznaczeń pionowych ani poziomych a samochód stoi przy krawędzi jezdni. Dopiero wtedy, jeśli szerokość chodnika pozostawionego dla pieszych jest taka, że pojazd utrudnia im ruch (lub jest mniejsza niż 1,5m) ma zastosowanie ten przepis.</p>",
@@ -18,6 +19,7 @@
     "25": {
         "title": "Zieleń",
         "short": "Pojazd niszczył lub uszkadzał zieleń",
+        "recidivismLabel": "parkowanie na zieleni",
         "formal": "Pojazd był zaparkowany na trawniku/w parku (art. 144 kw, patrz wyrok SR Warszawa-Śródmieście XI W 7358/15).",
         "informal": "Niszczenie zieleni",
         "desc": "<p>Reguła jest prosta – parkowanie (także 'na chwilę') na trawie/parku/zieleni (lub czymś co było kiedyś zielenią) jest niedozwolone. Uważaj jednak na tę kategorię. Wymaga ona wykazania, że widoczna na zdjęciu sytuacja przyczyniła się do 'zniszczenia'. Jeśli więc masz ujęcie na którym widać koleiny za autem – śmiało. W przeciwnym wypadku sprawdź, czy nie pasuje tutaj inna kategoria.</p>",
@@ -34,6 +36,7 @@
     "14": {
         "title": "Zakaz zatrzymywania się",
         "short": "Pojazd stał za zakazem zatrzymywania się",
+        "recidivismLabel": "zakaz zatrzymywania się",
         "formal": "Pojazd był zaparkowany za znakiem B-36 (zakaz zatrzymywania się, art. 46. 4 prd).",
         "informal": "Postój na zakazie",
         "desc": "<p>Znak B-36 (zakaz zatrzymywania się) nie powinien pozostawiać wątpliwości. Trudno o bardziej czytelną wskazówkę. Niestety często jest on interpretowany jako jeśli zmieszczę się na chodniku i zostawię 1,5m, to będzie OK. Nie jest to prawda (sprawdź na przykład na stronach Prawa Drogowego). <br/> Wyjątkiem jest sytuacja, w której pod znakiem znajduje się tabliczka informująca 'nie dotyczy chodnika'.</p>",
@@ -50,6 +53,7 @@
     "24": {
         "title": "Zakaz postoju",
         "short": "Pojazd stał za zakazem postoju",
+        "recidivismLabel": "zakaz postoju",
         "formal": "Pojazd był zaparkowany za znakiem B-35 (zakaz postoju), postój ponad dozwolony czas (art. 46. 4 prd).",
         "informal": "Postój na zakazie",
         "desc": "<p>Znak B-35 'zakaz postoju' oznacza zakaz postoju pojazdu; dopuszczalny czas unieruchomienia pojazdu dłuższy niż jedna minuta jest wskazany napisem na znaku albo na umieszczonej pod nim tabliczce.</p>",
@@ -66,6 +70,7 @@
     "12": {
         "title": "Strefa zamieszkania",
         "short": "Pojazd stał w strefie zamieszkania poza wyznaczonym miejscem",
+        "recidivismLabel": "parkowanie w strefie zamieszkania",
         "formal": "Pojazd był zaparkowany w strefie zamieszkania (dłużej niż minutę) poza miejscem do tego wyznaczonym (art. 49. 2.4 prd).",
         "informal": "Nieprawidłowy postój w strefie zamieszkania",
         "desc": "<p>W strefie zamieszkania obowiązuje zakaz parkowania poza miejscami do tego wyznaczonymi. Nie ma znaczenia pozostawione 1,5m, odległość od pasów czy skrzyżowania.</p>",
@@ -82,6 +87,7 @@
     "5": {
         "title": "Przejście dla pieszych",
         "short": "Pojazd stał mniej niż 10m od przejścia dla pieszych",
+        "recidivismLabel": "parkowanie przy przejściu dla pieszych",
         "formal": "Pojazd był zaparkowany w odległości mniejszej niż 10 m od przejścia dla pieszych (art. 49. 1.2 prd).",
         "informal": "Postój przy przejściu",
         "desc": "<p>Parkowanie/zatrzymywanie pojazdu przed przejściem dla pieszych jest niedozwolone. Na drodze dwukierunkowej niedozwolone jest także zatrzymanie/postój za przejściem.</p>",
@@ -98,6 +104,7 @@
     "16": {
         "title": "Tabliczka",
         "short": "Pojazd stał niezgodnie z oznaczaniem na tabliczce wskazującej sposób parkowania",
+        "recidivismLabel": "parkowanie niezgodne z tabliczką T-30",
         "formal": "Pojazd był zaparkowany w sposób niezgodny z tabliczką T-30 pod znakiem D-18 wskazującej sposób parkowania (art. 46. 4 prd).",
         "informal": "Postój niezgodny z tabliczką",
         "desc": "<p>Znak D-18 (parking) występuje często w połączeniu z tabliczką T-30, która precyzyjnie wskazuje sposób ustawienia pojazdu względem krawędzi jezdni.</p> </p>Co więcej, najczęściej na samej jezdni lub chodniku namalowane są dodatkowe znaki poziome. Dzięki nim nie trzeba po zaparkowaniu iść na spacer na początek ulicy, żeby sprawdzić, czy stoimy poprawnie.</p>",
@@ -114,6 +121,7 @@
     "17": {
         "title": "Znaki poziome",
         "short": "Pojazd przejechał linię ciągłą lub stanął na powierzchni wyłączonej z ruchu",
+        "recidivismLabel": "parkowanie niezgodne ze znakami poziomymi",
         "formal": "Pojazd był zaparkowany niezgodnie ze znakami poziomymi (art. 46. 4 prd).",
         "informal": "Postój niezgodny ze znakami poziomymi",
         "desc": "<p>Jeśli na danym obszarze, miejsca do parkowania są wyznaczone za pomocą znaków poziomych, to kierowców obowiązują właśnie te znaki. Nie ma żadnego znaczenia, czy na chodniku zostało 1,5m albo czy do przejścia dla pieszych pozostało 5 czy 50 metrów.</p>",
@@ -130,6 +138,7 @@
     "8": {
         "title": "W głębi chodnika",
         "short": "Pojazd stał w głębi chodnika (np. za słupkami, pod budynkiem z dala od krawędzi jezdni)",
+        "recidivismLabel": "parkowanie z dala od krawędzi jezdni",
         "formal": "Pojazd był zaparkowany z dala od krawędzi jezdni (art. 47. 2 prd).",
         "informal": "Postój z dala od krawędzi jezdni",
         "desc": "<p>Pojazd może wjechać na chodnik wyłącznie przodem, i musi stać przy krawędzi jezdni. Jakiekolwiek ustawienie pojazdu, które wskazywałoby na to, że kierowca jechał chodnikiem aby znaleźć się w tym miejscu jest naruszeniem przepisów.</p>",
@@ -146,6 +155,7 @@
     "18": {
         "title": "Jazda po chodniku",
         "short": "Pojazd jechał wzdłuż chodnika lub po przejściu dla pieszych",
+        "recidivismLabel": "jazda po chodniku",
         "formal": "Pojazd jechał wzdłuż chodnika/przejścia dla pieszych (art. 26. 3.3 prd).",
         "formalNotWitness": "Pojazd znajdował się w miejscu, do którego dojazd jest możliwy wyłącznie wzdłuż chodnika lub przez przejście dla pieszych (art. 26. 3.3 prd).",
         "informal": "Jazda po chodniku",
@@ -164,6 +174,7 @@
     "2": {
         "title": "Przystanek",
         "short": "Pojazd stał w obrębie zatoki przystankowej (jeśli jest) lub mniej niż 15 metrów od słupka „przystanek”",
+        "recidivismLabel": "parkowanie przy przystanku",
         "formal": "Pojazd był zaparkowany w odległości mniejszej niż 15 m od przystanku (art. 49. 1.9 prd).",
         "informal": "Postój na przystanku",
         "desc": "<p>Parkowanie/zatrzymywanie pojazdu na przystanku (zarówno na jezdni jak i na chodniku) jest niedozwolone.</p>",
@@ -180,6 +191,7 @@
     "23": {
         "title": "Przystanek bezczelny",
         "short": "Pojazd stał w sposób utrudniający pieszym swobodny dostęp do pojazdu komunikacji publicznej",
+        "recidivismLabel": "parkowanie przy przystanku",
         "formal": "Pojazd był zaparkowany w sposób utrudniający pieszym swobodny dostęp do pojazdu komunikacji publicznej (art. 26. 6 prd).",
         "informal": "Utrudnianie dostępu do pojazdu komunikacji publicznej",
         "desc": "<p>Parkowanie/zatrzymywanie pojazdu na przystanku lub między przystankiem a tramwajem w taki sposób, że utrudnia to pieszym wsiadanie i wysiadanie z pojazdu komunikacji zbiorowej jest niedozwolone.</p>",
@@ -196,6 +208,7 @@
     "21": {
         "title": "Droga dla rowerów",
         "short": "Pojazd stał na drodze na rowerów",
+        "recidivismLabel": "parkowanie na drodze dla rowerów",
         "formal": "Pojazd był zaparkowany na części drogi przeznaczonej dla rowerów (art. 49. 1.11 prd).",
         "informal": "Postój na DDR",
         "desc": "<p>Przepisy są tutaj jednoznaczne. Na drodze dla rowerów nie wolno ani parkować, ani nawet się zatrzymywać 'na chwilę'.</p>",
@@ -212,6 +225,7 @@
     "11": {
         "title": "Ciężkie auto",
         "short": "Pojazd o dopuszczalnej masie całkowitej większej niż 2,5 tony stał na chodniku",
+        "recidivismLabel": "ciężki pojazd na chodniku",
         "formal": "Pojazd o dopuszczalnej masie całkowitej przekraczającej 2,5 tony był zaparkowany na chodniku (art. 47. 1 prd).",
         "informal": "Przekroczenie DMC na chodniku",
         "desc": "<p>Na chodniku (wszystko jedno, czy są na nim wyznaczone miejsca parkingowe znakami poziomymi lub pionowymi, czy nie) mogą parkować wyłącznie pojazdy o dopuszczalnej masie całkowitej nie przekraczającej 2,5 tony. To, że pojazd można prowadzić posiadając prawo jazdy kategorii B wcale nie oznacza, że można go postawić na chodniku. Ujmując to dosadniej, kierowcy takich samochodów nie mogą choćby jednym kołem wjechać na chodnik.</p> <p>Jakich samochodów to dotyczy? Automatycznie wszystkich ciężarówek, samochodów dostawczych itp. Ale także zaskakująco dużej ilości samochodów osobowych, w szczególności większych SUV.</p>",
@@ -228,6 +242,7 @@
     "13": {
         "title": "Niepełnosprawni",
         "short": "Pojazd bez odpowiednich uprawnień stał na kopercie dla niepełnosprawnych",
+        "recidivismLabel": "parkowanie na miejscu dla osób z niepełnosprawnościami",
         "formal": "Pojazd bez odpowiednich uprawnień był zaparkowany na miejscu dla niepełnosprawnych (art. 8. 1 prd).",
         "informal": "Postój na miejscu dla niepełnosprawnych",
         "desc": "<p>Parkowanie na miejscu dla niepełnosprawnych bez aktualnej karty (<a href=\"/wiki/prawo/znaki#niepelnosprawni\">zobacz aktualny wzór</a>) to mandat o wysokości 500 zł. W przypadku \"podszywania\" się pod osobę niepełnosprawną (np. przez skorzystanie z podrobionej karty), mandat może wynieść do 800 zł.</p>",
@@ -244,6 +259,7 @@
     "3": {
         "title": "Skrzyżowanie",
         "short": "Pojazd stał w obrębie skrzyżowania (mniej niż 10 metrów)",
+        "recidivismLabel": "parkowanie przy skrzyżowaniu",
         "formal": "Pojazd był zaparkowany w odległości mniejszej niż 10 m od skrzyżowania.",
         "informal": "Postój w obrębie skrzyżowania",
         "desc": "<p>Parkowanie/zatrzymywanie pojazdu przed skrzyżowaniem jest niedozwolone.</p>",
@@ -260,6 +276,7 @@
     "22": {
         "title": "Wysepka rozdzielająca jezdnie",
         "short": "Pojazd stał w odległości mniejszej niż 15 m od wysepki rozdzielającej jezdnie",
+        "recidivismLabel": "parkowanie przy wysepce",
         "formal": "Pojazd był zaparkowany w odległości mniejszej niż 15 m od wysepki (art. 49. 1.10 prd).",
         "informal": "Postój przed wysepką rozdzielającą jezdnie",
         "desc": "<p>Parkowanie/zatrzymywanie pojazdu w odległości mniejszej niż 15 metrów od wysepki rozdzielającej jezdnie jest niedozwolone. Dotyczy to sytuacji, w której jezdnia na wysokości wysepki ma jeden pas ruchu.</p>",
@@ -307,6 +324,7 @@
     },
     "1": {
         "title": null,
+        "recidivismLabel": "nieprawidłowe parkowanie",
         "formal": "Pojazd był zaparkowany w sposób niezgodny z oznaczeniem pionowym i poziomym.",
         "informal": "Postój niezgodny z oznaczeniem",
         "desc": null,
@@ -320,6 +338,7 @@
     },
     "7": {
         "title": null,
+        "recidivismLabel": "nieprawidłowe parkowanie",
         "formal": "Pojazd był zaparkowany w sposób niezgodny z oznaczeniem poziomym lub pionowym.",
         "informal": "Postój niezgodny z oznaczeniem",
         "desc": null,
@@ -333,6 +352,7 @@
     },
     "10": {
         "title": null,
+        "recidivismLabel": "parkowanie za barierami",
         "formal": "Pojazd był zaparkowany poza barierami ograniczającymi parkowanie.",
         "informal": "Postój za barierami ograniczającymi parkowanie",
         "desc": null,
@@ -346,6 +366,7 @@
     },
     "9": {
         "title": null,
+        "recidivismLabel": "utrudnianie ruchu rowerów",
         "formal": "Pojazd był zaparkowany w sposób utrudniający ruch użytkownikom rowerów (art. 49. 1.11 prd).",
         "informal": "Utrudnianie ruchu rowerów",
         "desc": null,
@@ -359,6 +380,7 @@
     },
     "20": {
         "title": null,
+        "recidivismLabel": "parkowanie na drodze dla rowerów",
         "formal": "Pojazd był zaparkowany na drodze dla rowerów (art. 49. 1.11 prd).",
         "informal": "Postój na DDR",
         "desc": null,
@@ -372,6 +394,7 @@
     },
     "15": {
         "title": null,
+        "recidivismLabel": "zakaz postoju",
         "formal": "Pojazd był zaparkowany za znakiem B-35 (zakaz postoju), postój ponad minutę (art. 46. 4 prd).",
         "informal": "Postój na zakazie",
         "desc": "",
@@ -386,6 +409,7 @@
     "6": {
         "title": null,
         "short": "Pojazd niszczył lub uszkadzał zieleń",
+        "recidivismLabel": "parkowanie na zieleni",
         "formal": "Pojazd był zaparkowany na trawniku/w parku (kw art. 144. 1 prd).",
         "informal": "Niszczenie zieleni",
         "desc": "<p>Reguła jest prosta – parkowanie (także 'na chwilę') na trawie/parku/zieleni (lub czymś co było kiedyś zielenią) jest niedozwolone. Uważaj jednak na tę kategorię. Wymaga ona wykazania, że widoczna na zdjęciu sytuacja przyczyniła się do 'zniszczenia'. Jeśli więc masz ujęcie na którym widać koleiny za autem – śmiało. W przeciwnym wypadku sprawdź, czy nie pasuje tutaj inna kategoria.</p>",
@@ -400,6 +424,7 @@
     "4": {
         "title": null,
         "short": "Pojazd utrudniał ruch pieszych lub zostawił mniej niż 1,5m na przejście",
+        "recidivismLabel": "zastawienie chodnika",
         "formal": "Pojazd zastawiał chodnik (mniej niż 1,5 m, art. 47. 1 prd).",
         "informal": "Zastawienie chodnika",
         "desc": "<p>Sprawdź najpierw, czy nie ma oznaczeń pionowych ani poziomych a samochód stoi przy krawędzi jezdni. Dopiero wtedy, jeśli szerokość chodnika pozostawionego dla pieszych jest taka, że pojazd utrudnia im ruch (i jest to przynajmniej 1,5m) ma zastosowanie ten przepis.</p>",

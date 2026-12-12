@@ -3,6 +3,7 @@ import { initMaps } from "./lib/geolocation";
 import { initHandlers } from "./new-app/on-load";
 import { removeFile, repositionCarImage } from "./new-app/images";
 import { updateRecydywa } from "./new-app/recydywa";
+import { hideSuggestion, initSuggestion } from "./new-app/recydywa-suggestion";
 import { initVehicleInfoEnrichment } from "./new-app/vehicle-info";
 
 const currentScript = document.currentScript;
@@ -36,6 +37,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const appId = appIdElement?.value?.toString()
 
   Sentry.setTag("appId", appId);
+
+  initSuggestion();
+  // numer poprawiony ręcznie: stara sugestia znika od razu, ramka przelicza się dla nowego numeru
+  document.getElementById("plateId")?.addEventListener("change", (event) => {
+    hideSuggestion()
+    updateRecydywa(appId, /** @type {HTMLInputElement} */ (event.target).value)
+  })
 
   const plateIdElement = /** @type {HTMLInputElement} */ (document.getElementById("plateId"))
   const plateId = plateIdElement?.value
