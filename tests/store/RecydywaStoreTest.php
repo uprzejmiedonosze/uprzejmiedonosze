@@ -291,6 +291,21 @@ class RecydywaStoreTest extends DatabaseTestCase
         }
     }
 
+    public function testSuggestionForAppIsOnlyForOwnReport(): void
+    {
+        $this->saveReport('k2-a', 'me@example.com', 'K2TEST4', '2026-01-01T10:00:00', 'UD/88/4', '');
+        $this->saveReport('k2-now', 'me@example.com', 'K2TEST4', '2026-02-01T10:00:00', 'UD/88/5', '');
+        $me = \user\get('me@example.com');
+
+        $suggestion = \recydywa\suggestionForApp('k2 test4', 'k2-now', $me);
+        self::assertSame('scale', $suggestion[0]['key']);
+        self::assertSame([], \recydywa\suggestionForApp('BRAK', 'k2-now', $me));
+
+        $this->saveReport('k2-theirs', 'them@example.com', 'K2TEST4', '2026-03-01T10:00:00', 'UD/77/4', '');
+        $this->expectExceptionCode(403);
+        \recydywa\suggestionForApp('K2TEST4', 'k2-theirs', $me);
+    }
+
     public function testAddToGallery(): void
     {
         $app = $this->getApp();

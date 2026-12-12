@@ -95,10 +95,27 @@ function getDetailed(string $plateId, ?Application $current = null): JSONObject 
     $ret->lastTicket = lastTicket($apps);
     $ret->isPresentInGallery = isPresentInGallery($apps);
     $ret->plateId = cleanPlateId($plateId);
-    $ret->suggestion = $current && !in_array($ret->plateId, ['', 'BRAK'])
-        ? suggestion(\app\byPlate($plateId), $current, $currentEmail, $current->guessUserSex())
-        : [];
+    $ret->suggestion = $current ? suggestionFor($plateId, $current, $currentEmail) : [];
     return $ret;
+}
+
+/** Sugestia opisu recydywy tablicy $plateId do zgłoszenia $current; pusta, gdy nie ma czego dopisać. */
+function suggestionFor(string $plateId, Application $current, string $viewerEmail): array {
+    if (in_array(cleanPlateId($plateId), ['', 'BRAK']))
+        return [];
+    return suggestion(\app\byPlate($plateId), $current, $viewerEmail, $current->guessUserSex());
+}
+
+/**
+ * suggestionFor() dla zgłoszenia wskazanego przez klienta REST – tylko własnego.
+ *
+ * @throws \Exception 404 gdy zgłoszenia nie ma, 403 gdy jest cudze
+ */
+function suggestionForApp(string $plateId, string $appId, \user\User $user): array {
+    $application = \app\get($appId);
+    if (!$application->isAppOwner($user))
+        throw new \Exception("Nie posiadasz zgłoszenia o ID $appId", 403);
+    return suggestionFor($plateId, $application, $user->getEmail());
 }
 
 /**

@@ -377,6 +377,13 @@ Requires authorization, registration and confirmed terms.
 Counts and history for a plate: `{plateId, appsCnt, usersCnt, sharedHistory, reports[]}` (same as the MCP `check_plate` tool). Below
 `sharedHistory` (2+ reports from 2+ users) `reports` holds only the caller's own reports. No images.
 
+Optional `?appId=` (the caller's report being written, 403 for someone else's, 404 when unknown) adds
+`suggestion: [{key, text}]` – ready-made Polish sentences about earlier reports of the plate, for the report's `comment`
+(the web offers the `text`s joined with a space, behind an "add" button; never add them without the user's action).
+`key` is one of `scale`, `recent`, `outcome`, `total`, `unpunished`. Empty when there is nothing worth adding: no earlier
+report, or a single one without a fine or warning. Only reports dated before the report count. Unlike `reports`,
+`outcome` may quote the case number of someone else's report (allowed by the terms), never its date or author.
+
 ### GET `/api/rest/recydywa/{plateId}/gallery`
 
 The same, for displaying the history like the web plate page. Each entry of `reports` also has `imageUrl` (the report's context photo,

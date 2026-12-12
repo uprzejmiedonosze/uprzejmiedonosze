@@ -807,10 +807,18 @@ $app->group('/api/rest/recydywa', function (RouteCollectorProxy $group) { // REC
         $plateId = $args['plateId'];
         $user = $request->getAttribute('user');
 
+        // appId: the report being written – adds `suggestion`, ready-made sentences for its comment
+        $appId = $request->getQueryParams()['appId'] ?? null;
+
         try {
             $result = \recydywa\checkPlate($plateId, $user->getEmail());
+            if (is_string($appId) && $appId !== '')
+                $result['suggestion'] = \recydywa\suggestionForApp($plateId, $appId, $user);
         } catch (\InvalidArgumentException $e) {
             throw new HttpBadRequestException($request, $e->getMessage(), $e);
+        } catch (\Exception $e) {
+            if ($e->getCode() === 403) throw new HttpForbiddenException($request, $e->getMessage(), $e);
+            throw $e;
         }
 
         $response->getBody()->write(json_encode($result));

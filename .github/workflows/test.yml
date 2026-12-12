@@ -69,6 +69,9 @@ jobs:
           sudo ln -s ${{ github.workspace }}/vendor  /var/www/localhost/vendor
           sudo cp services/devroot/db/store.sqlite /var/www/localhost/db/store.sqlite
           sudo chown -R $USER /var/www/localhost/
+          # Twig cache, used when a test renders with APP_ENV=prod (PublicErrorTest)
+          sudo mkdir -p /var/cache/uprzejmiedonosze.net
+          sudo chown $USER /var/cache/uprzejmiedonosze.net
 
       - name: Run PHPUnit tests
         env:
