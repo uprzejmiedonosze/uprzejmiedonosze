@@ -10,6 +10,12 @@ use UprzejmieDonosze\Tests\DatabaseTestCase;
 
 class RecydywaStoreTest extends DatabaseTestCase
 {
+    protected function tearDown(): void
+    {
+        $GLOBALS['queue'] = null;
+        parent::tearDown();
+    }
+
     private function getApp(): Application
     {
         $appJson = '{"date":"2019-03-31T13:06:23","id":"66610107-29dd-4392-8bae-83c71426d844","added":"2019-04-14T13:22:48","user":{"email":"e@nieradka.net","name":"Ud Developer","exposeData":false,"msisdn":"","address":"Rynek 99-120, Pi\u0105tek"},"status":"confirmed","category":8,"statusHistory":{"2019-04-14T13:27:05":{"old":"draft","new":"ready"},"2019-04-14T13:27:11":{"old":"ready","new":"confirmed"}},"contextImage":{"url":"cdn\/ce883f8d-2f8d-4048-8725-76a2777b2811.jpg","thumb":"cdn\/ce883f8d-2f8d-4048-8725-76a2777b2811,t.jpg"},"carImage":{"url":"cdn\/d74a29f5-9cde-4370-a8f0-fcc1dc9bcd12.jpg","thumb":"cdn\/d74a29f5-9cde-4370-a8f0-fcc1dc9bcd12,t.jpg"},"carInfo":{"plateId":"ZS2450C","plateIdFromImage":"ZS2450C","brand":"Audi","plateImage":"cdn\/d74a29f5-9cde-4370-a8f0-fcc1dc9bcd12,p.jpg","recydywa":0},"dtFromPicture":true,"address":{"address":"aleja Papie\u017ca Jana Paw\u0142a II 36, Szczecin","city":"Szczecin","voivodeship":"zachodniopomorskie","lat":53.43474358333333,"lng":14.545931694444445},"smCity":"szczecin","userComment":"","number":"UD\/2\/2","comments":[],"extensions":[],"seq":2,"inexactHour":true,"version":"2.3.0"}';
@@ -106,6 +112,48 @@ class RecydywaStoreTest extends DatabaseTestCase
         self::assertIsObject($detailed);
         self::assertIsArray($detailed->apps);
         self::assertEquals(1, count($detailed->apps));
+    }
+
+    public function testStatusChangeSurvivesReadBeforeSave(): void
+    {
+        $this->resetPlate('RC0001A');
+        $this->saveUserAndApp('stale-status-mine', 'me@example.com', true, 'RC0001A');
+        $this->saveUserAndApp('stale-status-theirs', 'them@example.com', true, 'RC0001A');
+
+        $app = \app\get('stale-status-theirs');
+        $app->setStatus('archived');
+        \recydywa\get('RC0001A'); // another request (e.g. /app/list) reads before the change is saved
+        \app\save($app);
+
+        self::assertCount(1, \app\byPlate('RC0001A'));
+        self::assertSame(1, \recydywa\get('RC0001A')->appsCnt);
+    }
+
+    public function testRemovedApplicationIsNotCounted(): void
+    {
+        require_once __DIR__ . '/../../export/inc/UserRemoval.php';
+        $this->resetPlate('RC0002B');
+        $this->saveUserAndApp('stale-removed-mine', 'me@example.com', true, 'RC0002B');
+        $this->saveUserAndApp('stale-removed-theirs', 'them@example.com', true, 'RC0002B');
+        $app = \app\get('stale-removed-theirs');
+        unset($app->carImage, $app->contextImage, $app->carInfo->plateImage); // no files to remove
+        \app\byPlate('RC0002B'); // someone looked at the plate, its report list is cached
+
+        ob_start();
+        \admin\removeApplication($app, false);
+        ob_end_clean();
+
+        self::assertSame(1, \recydywa\get('RC0002B')->appsCnt);
+        self::assertCount(1, \app\byPlate('RC0002B'));
+    }
+
+    /** memcached is not rolled back with the database, so start from an empty plate. */
+    private function resetPlate(string $plateId): void
+    {
+        \recydywa\delete($plateId);
+        \cache\delete(\cache\Type::AppsByPlate, $plateId);
+        // recounting a plate with two reporters queues its reports for face detection
+        $GLOBALS['queue'] = \queue\open(':memory:');
     }
 
     /** Saves a confirmed-fined report on $plateId by $email (encrypted with that user's own session). */

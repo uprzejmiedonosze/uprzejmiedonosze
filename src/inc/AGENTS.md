@@ -84,6 +84,10 @@ tablicy z `get()`. `store()` czyści `UserStats` kont ze zmianą statusu lub kwo
 Nowe narzędzie = wpis w `tools\definitions()` + gałąź w `tools\execute()` (tożsamość z `$user`, nigdy z argumentów modelu).
 Test: `ClientFake` przez `assistant\ChatClient::set()`, korpus przez `assistant\corpus\setRoot()`.
 
+**Licznik recydywy** (`recydywa` w SQLite + memcached) nie wygasa w bazie, więc unieważniaj go zawsze **po** zapisie zgłoszenia:
+robią to `\app\save()` (zmiana statusu) i `\app\delete()`. Nie kasuj go wcześniej (np. w `setStatus()`), bo równoległe
+`\recydywa\get()` odbuduje go ze starego wiersza. Zgłoszenia usuwaj tylko przez `\app\delete()`.
+
 **Sugestia opisu recydywy** — `store/RecydywaSuggestion.php` (`\recydywa\suggestion`), zwracana w `getDetailed()` i pokazywana
 w ramce recydywy pod zdjęciem w `/app/new` (`js/new-app/recydywa-suggestion.js`). Tekst trafia do pisma: z cudzych zgłoszeń wolno użyć
 tylko liczb, jednostki i numeru sprawy (regulamin), nigdy dat ani danych zgłaszającego. Nazwy wykroczeń to

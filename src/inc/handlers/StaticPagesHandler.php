@@ -182,8 +182,12 @@ class StaticPagesHandler extends AbstractHandler {
 
         $recydywa = Recydywa::withApps($apps);
 
-        if ($recydywa->appsCnt < 2)
+        if ($recydywa->appsCnt < 2) {
+            // the popup is offered by the persisted counter: drop one that overstates, it gets recounted
+            if ($partial)
+                \recydywa\delete($plateId);
             throw new HttpNotFoundException($request);
+        }
 
         if ($recydywa->usersCnt < 2 && !$partial)
             throw new HttpNotFoundException($request);

@@ -39,6 +39,7 @@ function save(Application $application): Application{
 
     $encoded = $application->encode();
     $plateId = $application->carInfo->plateId ?? null;
+    $previousStatus = storedStatus($application->id);
 
     $stmt->bindParam(':key', $application->id, \PDO::PARAM_STR);
     $stmt->bindParam(':value', $encoded, \PDO::PARAM_STR);
@@ -49,11 +50,36 @@ function save(Application $application): Application{
     if ($plateId) {
         $cleanPlateId = \recydywa\cleanPlateId($plateId);
         \cache\delete(type::AppsByPlate, $cleanPlateId);
+        // Only after the write: a counter dropped earlier can be rebuilt from the old row by a
+        // concurrent request, and the persisted one never expires. The plate itself can change
+        // only in statuses that are not counted, so the status is all that matters here.
+        if ($previousStatus !== $application->status)
+            \recydywa\delete($plateId);
     }
     // status counters on /app/list; status changes also happen outside the user's session (MailGun, webhooks)
     \cache\delete(Type::UserStats, $application->email);
 
     return $application;
+}
+
+function storedStatus(string $appId): ?string {
+    $stmt = \store\prepare("SELECT json_extract(value, '$.status') FROM " . TABLE . " WHERE key = :key;");
+    $stmt->bindValue(':key', $appId, \PDO::PARAM_STR);
+    $stmt->execute();
+    $status = $stmt->fetchColumn();
+    return $status === false ? null : $status;
+}
+
+/** Removes the row and every cached or persisted count that included it. */
+function delete(Application $application): void {
+    \store\delete(TABLE, $application->id);
+    \cache\delete(Type::UserStats, $application->email);
+
+    $plateId = $application->carInfo->plateId ?? null;
+    if ($plateId) {
+        \cache\delete(Type::AppsByPlate, \recydywa\cleanPlateId($plateId));
+        \recydywa\delete($plateId);
+    }
 }
 
 /**
@@ -135,11 +161,11 @@ function nextNumber(string $email): int{
     return $number + 1;
 }
 
-function byPlate(string $plateId): array|null {
+function byPlate(string $plateId, bool $withCache=true): array|null {
     $plateId = trim(strtoupper($plateId));
     $cleanPlateId = \recydywa\cleanPlateId($plateId);
     $cache = \cache\get(Type::AppsByPlate, $cleanPlateId);
-    if($cache){
+    if($cache && $withCache){
         return $cache;
     }
 

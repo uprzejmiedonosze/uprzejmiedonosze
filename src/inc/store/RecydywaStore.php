@@ -29,14 +29,17 @@ function get(string $plateId, bool $withCache=true): Recydywa {
  */
 function update(string $plateId): Recydywa {
     $cleanPlateId = cleanPlateId($plateId);
-    $apps = \app\byPlate($cleanPlateId);
+    // the result is persisted without expiry, so don't build it from the 24 h list cache
+    $apps = \app\byPlate($cleanPlateId, withCache: false);
     $recydywa = Recydywa::withApps($apps);
+    // persist before queueing: the shorter the gap after the read, the less likely a concurrent
+    // change invalidates the counter before this (then outdated) value is written
+    set($cleanPlateId, $recydywa);
 
     if ($recydywa->usersCnt > 1)
         foreach($apps as $app)
             \queue\produce($app->id);
 
-    set($cleanPlateId, $recydywa);
     return $recydywa;
 }
 
