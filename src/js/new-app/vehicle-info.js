@@ -69,6 +69,13 @@ async function fetchVehicleInfo(plateId) {
     if (lastPlate !== normalizedPlate) return; // plate changed meanwhile
     showVehicleInfo(response.ok ? await response.json() : null);
   } catch (error) {
+    // The preview is optional. fetch() rejects with a TypeError ("Load failed" on Safari,
+    // "Failed to fetch" elsewhere) on network loss or when navigation aborts the request —
+    // not actionable, so keep it out of Sentry and allow a retry for the same plate.
+    if (error instanceof TypeError) {
+      if (lastPlate === normalizedPlate) lastPlate = "";
+      return;
+    }
     logVehicleInfoError(error, "fetch");
   }
 }
