@@ -25,7 +25,10 @@ export default class Api {
     })
     const repl = await response.text()
     if (response.ok) return repl
-    throw new Error(repl)
+    // Do not use the HTML body as the message: an error page would land in Sentry as the title.
+    const err = new Error(`GET ${this.url} failed with HTTP ${response.status}`)
+    err.status = response.status
+    throw err
   }
   
   async post(data, headers={}) {

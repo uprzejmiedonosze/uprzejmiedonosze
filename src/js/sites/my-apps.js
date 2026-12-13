@@ -210,6 +210,11 @@ export async function appClicked(target) {
         if (recydywaContent) recydywaContent.innerHTML = recydywa
       } catch (e) {
         if (recydywaElement) recydywaElement.style.display = 'none'
+        if (e.status === 404) {
+          // the stored recydywa count is stale: the plate no longer has 2+ public reports
+          error('Ta tablica nie ma już innych publicznych zgłoszeń.')
+          return
+        }
         error('Nie udało się pobrać listy zgłoszeń. Sprawdź połączenie i spróbuj ponownie.')
         reportUnlessOffline(e)
       }
