@@ -12,6 +12,10 @@ if (!window.location.hostname.includes('staging')) {
     replaysSessionSampleRate: 0.1,
     replaysOnErrorSampleRate: 1.0,
     environment: window.location.hostname,
+    ignoreErrors: [
+      // Thrown by scripts injected into in-app browsers/WebViews, not by our code
+      /Object Not Found Matching Id:\d+, MethodName:\w+, ParamCount:\d+/i,
+    ],
     denyUrls: [
       /pagead\/js/i, // Google Adsense
       /graph\.facebook\.com/i, // Facebook flakiness
