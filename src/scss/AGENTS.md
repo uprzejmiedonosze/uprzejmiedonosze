@@ -13,7 +13,7 @@ Jeden system wizualny: **rd25** (redesign 2025, mockupy w projekcie Claude Desig
 | `variables.scss` | **Warstwa kompatybilności**: `$primaryColor` → `tokens.$mpr-primary`, `$secondaryColor` → `tokens.$mpr-accent`. Dzięki temu legacy komponenty dostają nowy brand bez edycji |
 | `button.scss` | `.mpr-button*` (nowe) + legacy `.button` |
 | `header.scss`, `footer.scss` | Jedyne style nagłówka/stopki |
-| `menu`, `tabs`, `radio`, `checkbox`, `dropdown`, `toast`, `dialog`, `grid`, `badge`, `statuses`… | Komponenty |
+| `menu`, `radio`, `checkbox`, `dropdown`, `toast`, `dialog`, `grid`, `badge`, `statuses`… | Komponenty |
 
 `lib/_firebaseui.scss` to kopia arkusza z pakietu `firebaseui` bez Roboto z Google Fonts (nagłówek pliku mówi, co
 zmieniono) — po aktualizacji pakietu trzeba ją odświeżyć.

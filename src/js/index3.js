@@ -5,7 +5,6 @@ import "./lib/send";
 import "./lib/sentry";
 
 import "./sites/main";
-import "./sites/application";
 import "./sites/confirm-application";
 import "./sites/faq";
 import "./sites/gallery";

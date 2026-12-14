@@ -571,7 +571,7 @@
     position: relative;
     width: 17.5rem;
     max-width: 78vw;
-    aspect-ratio: 1080 / 2254;
+    aspect-ratio: 1260 / 2652; /* iPhone screenshot (1260×2736) inside the 0.5rem bezel */
     border-radius: 2.25rem;
     background: #0a130d;
     padding: 0.5rem;
@@ -595,8 +595,6 @@
     img {
       width: 100%;
       display: block;
-      /* crop the screenshot's status bar, matching the design mockup */
-      transform: translateY(-6.1%);
     }
   }
 

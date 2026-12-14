@@ -55,7 +55,7 @@ Poniżej przestawiam przykładowe sposoby dla trzech miast:
 
 ### Gdzie mogę pobrać aplikację? {#aplikacja}
 
-Aplikację na Androida (wersja beta) pobierzesz z [Google Play](https://play.google.com/store/apps/details?id=net.uprzejmiedonosze.pro). Aplikacji na iOS jeszcze nie ma, ale możesz zrobić sobie [wygodny skrót do Uprzejmie Donoszę](/aplikacja.html).
+Aplikację na Androida (wersja beta) pobierzesz z [Google Play](https://play.google.com/store/apps/details?id=net.uprzejmiedonosze.pro), a na iPhone’a z [App Store](https://apps.apple.com/us/app/uprzejmie-donosz%C4%99/id6836380442).
 
 ### Czy można dodać więcej zdjęć? {#3zdjęcie}
 

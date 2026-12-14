@@ -23,7 +23,7 @@
 | `Api.js` | `new Api(url).getJson()` itd. — fetch do backendu z obsługą błędów (toast) i JSON. Używaj zamiast gołego `fetch` |
 | `toast.js` | `toast(msg)`, `message(msg)`, `warning(msg)`, `error(msg)` — powiadomienia |
 | `dialog.js` | `makeDialog()` — modalne `<dialog>` (inicjalizowane globalnie w `index3.js`) |
-| `dropdown.js`, `tabs.js`, `sidebar.js` | Komponenty UI (`makeDropdown`, `makeTabs`) |
+| `dropdown.js`, `sidebar.js` | Komponenty UI (`makeDropdown`) |
 | `filterable.js` | `filterable(inputId, listId)` — filtrowanie listy po wpisanym tekście |
 | `status.js` | `setStatus(appId, status)`, `updateStatus`, `updateCounters` — zmiana statusu zgłoszenia |
 | `send.js` | `sendApplication(appId)`, `showButtons()` — wysyłka zgłoszenia |

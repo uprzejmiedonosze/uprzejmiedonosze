@@ -27,6 +27,11 @@
 			"platform": "play",
 			"id": "net.uprzejmiedonosze.pro",
 			"url": "https://play.google.com/store/apps/details?id=net.uprzejmiedonosze.pro"
+		},
+		{
+			"platform": "itunes",
+			"id": "6836380442",
+			"url": "https://apps.apple.com/us/app/uprzejmie-donosz%C4%99/id6836380442"
 		}
 	],
 	"prefer_related_applications": true,
