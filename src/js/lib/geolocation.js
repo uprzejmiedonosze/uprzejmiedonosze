@@ -45,7 +45,7 @@ export function initMaps(lastLocation, _stopAgresji) {
   try {
     map = new mapboxgl.Map(mapOptions)
   } catch(e) {
-    error(e.getMessage())
+    error(e?.message ?? 'Nie udało się załadować mapy')
   }
   
 
