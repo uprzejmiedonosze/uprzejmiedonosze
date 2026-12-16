@@ -12,6 +12,11 @@ if (!window.location.hostname.includes('staging')) {
     replaysSessionSampleRate: 0.1,
     replaysOnErrorSampleRate: 1.0,
     environment: window.location.hostname,
+    ignoreErrors: [
+      // Firebase Auth SDK internal assertion raised from firebaseui's popup flow when the popup
+      // is closed/superseded; the user can simply retry, nothing to act on in our code.
+      /INTERNAL ASSERTION FAILED: Pending promise was never set/,
+    ],
     denyUrls: [
       /pagead\/js/i, // Google Adsense
       /graph\.facebook\.com/i, // Facebook flakiness
