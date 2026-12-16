@@ -190,10 +190,9 @@ function mainPage(bool $useCache=true): ?array{
         return $stats;
     }
 
-    // Once an hour is enough to notice; every page view would flood Sentry.
+    // Once an hour is enough to notice; every page view would flood the logs.
     if(isProd() && \cache\add(Type::GlobalStats, 'mainPageMissingReported', 1, 0, 60 * 60)){
-        \Sentry\captureMessage('Main page stats missing in memcached, run tools/refresh-stats.php',
-            \Sentry\Severity::warning());
+        \log_info('Main page stats missing in memcached, run tools/refresh-stats.php', true);
     }
     return null;
 }
