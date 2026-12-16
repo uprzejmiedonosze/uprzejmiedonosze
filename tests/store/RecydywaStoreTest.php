@@ -205,7 +205,7 @@ class RecydywaStoreTest extends DatabaseTestCase
 
         $json = json_encode(\recydywa\getDetailed('K2TEST3', \app\get('k2-now')), JSON_UNESCAPED_SLASHES);
 
-        self::assertStringContainsString('nr sprawy RSOW 12/26', $json);
+        self::assertStringContainsString('nr sprawy RSOW 12/26 KSP', $json);
         foreach (['them@example.com', 'UD/77', '01.01.2026'] as $secret) {
             // lastTicket ma własny, starszy format daty (d.MM.y)
             self::assertStringNotContainsString($secret, $json, "poza białą listą: $secret");
@@ -285,7 +285,7 @@ class RecydywaStoreTest extends DatabaseTestCase
         ]);
 
         self::assertSame('Pojazd o tym numerze rejestracyjnym był już zgłaszany 2 razy przez inną osobę.', $text['scale']);
-        self::assertStringContainsString('nr sprawy RSOW 12/26), niestety nie zmieniło', $text['outcome']);
+        self::assertStringContainsString('nr sprawy RSOW 12/26 SM w Szczecinie), niestety nie zmieniło', $text['outcome']);
         self::assertStringContainsString('parkowanie z dala od krawędzi jezdni', $text['outcome']);
         self::assertSame('Łącznie odnotowano: 1 mandat i 1 pouczenie.', $text['total']);
         self::assertStringNotContainsString('2026', implode(' ', $text));

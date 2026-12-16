@@ -1,11 +1,10 @@
-import { initializeApp } from "firebase/app";
-import { getAuth, onAuthStateChanged, GoogleAuthProvider, EmailAuthProvider, signInWithCustomToken, connectAuthEmulator } from "firebase/auth";
 import * as firebaseui from 'firebaseui';
-
+import { EmailAuthProvider, GoogleAuthProvider, connectAuthEmulator, getAuth, onAuthStateChanged, signInWithCustomToken } from "firebase/auth";
+import { conditionalAvailable, isCancelled, loginWithPasskey, supported as passkeySupported } from './lib/webauthn'
+import { getClientId, getFirebaseConfig } from './lib/firebaseConfig'
 import Api from './lib/Api'
-import { getFirebaseConfig, getClientId } from './lib/firebaseConfig'
-import { supported as passkeySupported, conditionalAvailable, loginWithPasskey, isCancelled } from './lib/webauthn'
 import { getUserKey } from './lib/userKey'
+import { initializeApp } from "firebase/app";
 import { localPath } from './lib/localPath'
 
 const currentScript = document.currentScript;
@@ -45,7 +44,6 @@ function initLogin(currentScript) {
     if (currentScript?.getAttribute("login")) {
         doLogin(signInSuccessUrl)
         initPasskeyLogin(signInSuccessUrl)
-        return
     }
 }
 
@@ -68,12 +66,12 @@ function doLogin(signInSuccessUrl) {
         clientId: getClientId()
     }
 
-    let signInOptions = [googleAuthProvider, emailAuthProvider]
+    const signInOptions = [googleAuthProvider, emailAuthProvider]
 
     var uiConfig = {
         'signInSuccessUrl': `/login-ok.html?next=${encodeURIComponent(signInSuccessUrl)}`,
         'callbacks': {
-            'signInSuccessWithAuthResult': function (authResult, redirectUrl) {
+            'signInSuccessWithAuthResult': function () {
                 conditionalAbort?.abort()
                 if (window.opener) {
                     window.close();
@@ -89,7 +87,9 @@ function doLogin(signInSuccessUrl) {
         'adminRestrictedOperation': { status: false },
         'signInFlow': 'popup'
     };
-    var ui = new firebaseui.auth.AuthUI(getFirebaseAuth());
+    // firebaseui trzyma instancje w globalnym rejestrze – drugie `new AuthUI` (np. ponowne `load`
+    // po powrocie z bfcache) rzuca „An AuthUI instance already exists”, więc używamy istniejącej.
+    const ui = firebaseui.auth.AuthUI.getInstance() || new firebaseui.auth.AuthUI(getFirebaseAuth());
     ui.start('#firebaseui-auth-container', uiConfig);
 
     // firebaseui renders its own email input asynchronously and re-renders it

@@ -34,7 +34,8 @@ class HtmlMiddleware implements MiddlewareInterface {
             'isStaging' => isStaging(),
             'matomoSiteId' => MATOMO_SITE_ID,
             // cookie ustawia js/lib/app-banner.js po kliknięciu banera
-            'showAppBanner' => isAndroid() && !isset($_COOKIE['appBannerClicked']),
+            'showAppBanner' => (isAndroid() || isIOS()) && !isset($_COOKIE['appBannerClicked']),
+            'isIOS' => isIOS(),
         ];
 
         global $STATUSES;

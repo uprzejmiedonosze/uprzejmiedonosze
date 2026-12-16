@@ -13,6 +13,9 @@ if (!window.location.hostname.includes('staging')) {
     replaysOnErrorSampleRate: 1.0,
     environment: window.location.hostname,
     ignoreErrors: [
+      // Firebase Auth SDK internal assertion raised from firebaseui's popup flow when the popup
+      // is closed/superseded; the user can simply retry, nothing to act on in our code.
+      /INTERNAL ASSERTION FAILED: Pending promise was never set/,
       // Thrown by scripts injected into in-app browsers/WebViews, not by our code
       /Object Not Found Matching Id:\d+, MethodName:\w+, ParamCount:\d+/i,
     ],

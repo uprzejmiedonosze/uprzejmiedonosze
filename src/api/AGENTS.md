@@ -9,7 +9,7 @@
 - Nagłówki klienta: `X-UD-Client` (`mobilePlatform()`), `X-UD-Schema` (< `API_SCHEMA` z `src/inc/config.php` → HTTP 426, wymuszenie aktualizacji); każda odpowiedź niesie `X-UD-Server-Schema`.
 - Logika domenowa w `src/inc/API.php`, nie w closure route'a (współdzielona z webem i MCP).
 
-**Aplikacja mobilna jest na produkcji (Android w Google Play, iOS jeszcze nie), a jej obsługa jest w `main`.** Lista
+**Aplikacja mobilna jest na produkcji (Android w Google Play, iOS w App Store), a jej obsługa jest w `main`.** Lista
 zgłoszeń w appce woła `/apps?status=active` (wszystko poza archiwum i draftami) — nie zmieniaj tego filtra na `all`.
 `/apps` musi zachować `appsQueryFromParams()` **i** `array_map('applicationToRest', ...)`.
 
@@ -24,7 +24,7 @@ PHP czyta **zbudowane** pliki z `export/public/api/config/`, nie źródła (`\js
 | `badges.json` | `tools/badges-validator.js` | Walidacja |
 | `police-stations.csv` | `tools/police-stations.php` | → `police-stations.pjson` |
 | `categories.json`, `statuses.json`, `extensions.json`, `levels.json` | kopiowane | Ładowane do klas `Category`, `Status`, `Extension`, `Level` |
-| `app.json` | kopiowany | `latestVersion` (miękka zachęta do aktualizacji w appce) i `storeUrl` per platforma, patrz `/API.md`. Android: ten sam adres Play co w `src/manifest.json` i `aplikacja.html.twig`. iOS: `storeUrl` to placeholder do czasu wydania |
+| `app.json` | kopiowany | `latestVersion` (miękka zachęta do aktualizacji w appce) i `storeUrl` per platforma, patrz `/API.md`. Android: ten sam adres Play co w `src/manifest.json` i `aplikacja.html.twig`. iOS: adres App Store (`id6836380442`) |
 
 ### Edycja `sm.json` / `police.json`
 

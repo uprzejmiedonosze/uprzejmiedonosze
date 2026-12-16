@@ -104,8 +104,8 @@ describe('Static pages no session', function() {
 
     it('/ » faq » aplikacja', () => {
         cy.footerLink('Najczęstsze pytania')
-        cy.contains('wygodny skrót').click()
-        cy.contains('Zainstaluj przeglądarkę')
+        cy.contains('Gdzie mogę pobrać aplikację?')
+        cy.contains('App Store')
     })
 
     it('/ » przesłuchanie', () => {

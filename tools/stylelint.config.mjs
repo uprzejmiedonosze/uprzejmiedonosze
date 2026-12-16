@@ -20,7 +20,6 @@ const LEGACY = [
   "src/scss/lib/radio.scss",
   "src/scss/lib/recydywa.scss",
   "src/scss/lib/statuses.scss",
-  "src/scss/lib/tabs.scss",
   "src/scss/lib/toast.scss",
   "src/scss/lib/variables.scss",
   "src/scss/lib/warning-header.scss",

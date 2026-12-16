@@ -1,9 +1,9 @@
-{# Zachęta do instalacji aplikacji: Android (bez cookie appBannerClicked, patrz HtmlMiddleware), sekcja /app.
+{# Zachęta do instalacji aplikacji: Android i iOS (bez cookie appBannerClicked, patrz HtmlMiddleware), sekcja /app.
    Kliknięcie zapisuje cookie (js/lib/app-banner.js), więc baner już nie wraca. #}
 <div class="app-install-banner js-app-banner">
-    <a class="js-app-banner-action" href="https://play.google.com/store/apps/details?id=net.uprzejmiedonosze.pro"
+    <a class="js-app-banner-action" href="{% if general.isIOS %}https://apps.apple.com/us/app/uprzejmie-donosz%C4%99/id6836380442{% else %}https://play.google.com/store/apps/details?id=net.uprzejmiedonosze.pro{% endif %}"
         rel="external" target="_blank">
-        <strong>Aplikacja UD w Google Play</strong>
+        <strong>Aplikacja UD w {{ general.isIOS ? 'App Store' : 'Google Play' }}</strong>
     </a>
     <button type="button" class="js-app-banner-action" aria-label="Zamknij">&times;</button>
 </div>

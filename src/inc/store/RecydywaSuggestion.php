@@ -110,11 +110,10 @@ function outcomeSentence(Application $app, \DateTimeImmutable $now, string $view
     $label = $CATEGORIES[$app->category]->recidivismLabel ?? null;
     if ($label)
         $details[] = $label;
-    if (!empty($app->smCity))
-        $details[] = \SM::resolve($app->smCity, $app->stopAgresji())->getShortName();
+    // numer sprawy jest unikalny tylko w obrębie jednostki, więc idzie razem z nią
+    $unit = \SM::resolve($app->smCity, $app->stopAgresji())->getShortName();
     $caseNumber = caseNumber($app);
-    if ($caseNumber !== '')
-        $details[] = "nr sprawy $caseNumber";
+    $details[] = $caseNumber !== '' ? "nr sprawy $caseNumber $unit" : $unit;
 
     $when = $app->email === $viewerEmail ? ' za wykroczenie z ' . formatDateTime($app->date, 'dd.MM.y') : '';
     $decided = decidedAt($app);
