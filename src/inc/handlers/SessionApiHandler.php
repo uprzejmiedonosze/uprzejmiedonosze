@@ -249,7 +249,7 @@ class SessionApiHandler extends AbstractHandler {
 
     public function Nominatim(Request $request, Response $response, $args) {
         extract($args);
-        $result = \geo\Nominatim($lat, $lng);
+        $result = \geo\reverseGeocode($lat, $lng);
         $response->getBody()->write(json_encode($result));
         return $response;
     }

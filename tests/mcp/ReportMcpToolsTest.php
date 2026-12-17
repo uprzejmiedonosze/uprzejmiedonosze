@@ -741,6 +741,46 @@ class ReportMcpToolsTest extends DatabaseTestCase
         self::assertSame('sekretariat.srodmiescie@sc.policja.gov.pl', $report['destinationOptions']['police']['email']);
     }
 
+    public function testCreateReportDraftReverseGeocodeUsesMapBoxHouseNumber(): void
+    {
+        // Issue #164: coordinates only, no caller address — the default
+        // \geo\reverseGeocode path merges MapBox's house number into the
+        // Nominatim answer. Seed both caches so the test stays hermetic.
+        ReportMcpTools::setReverseGeocoder(null);
+        $key = '53.4300,14.5500';
+        \cache\geo\set(\cache\Type::Nominatim, $key, [
+            'address' => [
+                'country_code' => 'pl',
+                'road' => 'Mazurska',
+                'city' => 'Szczecin',
+                'state' => 'województwo zachodniopomorskie',
+                'postcode' => '70-000',
+            ],
+        ]);
+        \cache\geo\set(\cache\Type::MapBox, $key, [
+            'address' => [
+                'address' => 'Mazurska 43, Szczecin',
+                'city' => 'Szczecin',
+                'voivodeship' => 'zachodniopomorskie',
+                'postcode' => '70-001',
+            ],
+        ]);
+        $this->actAs('creator-mapbox@example.com', ['reports:create']);
+
+        try {
+            $report = (new ReportMcpTools())->createReportDraft(destination: 'sm', lat: 53.43, lng: 14.55)['report'];
+        } finally {
+            \cache\delete(\cache\Type::Nominatim, $key);
+            \cache\delete(\cache\Type::MapBox, $key);
+        }
+
+        self::assertSame('Mazurska 43, Szczecin', $report['address']['address']);
+        self::assertSame('Mazurska 43, Szczecin', $report['address']['addressGPS']);
+        self::assertSame('Szczecin', $report['address']['city']);
+        self::assertSame('70-001', $report['address']['postcode']);
+        self::assertSame('zgloszenia@sm.szczecin.pl', $report['recipientInfo']['email']);
+    }
+
     public function testCreateReportDraftWithAddressOnlyForwardGeocodes(): void
     {
         ReportMcpTools::setForwardGeocoder(function (string $query) {

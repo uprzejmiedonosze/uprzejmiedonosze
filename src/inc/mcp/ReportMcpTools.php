@@ -338,9 +338,10 @@ final class ReportMcpTools {
      *
      * Location mirrors the web form: coordinates are the source of truth. When
      * lat/lng are supplied (or read from the car photo's EXIF GPS), the address
-     * is reverse-geocoded via Nominatim (same endpoint the web uses) to fill the
-     * structured fields and resolve the recipient unit; a caller-supplied address
-     * string is kept as the display address. A bare address string without
+     * is reverse-geocoded via the same MapBox-first / Nominatim merged lookup the
+     * web form uses (\geo\reverseGeocode) to fill the structured fields and
+     * resolve the recipient unit; a caller-supplied address string is kept as
+     * the display address. A bare address string without
      * coordinates is forward-geocoded (Nominatim search) to obtain them, so the
      * editor's map can center on it; when that lookup fails the string alone is
      * stored as-is and the user positions the pin by hand.
@@ -531,9 +532,9 @@ final class ReportMcpTools {
             }
         }
         if ($lat !== null && $lng !== null) {
-            $nominatim = $this->reverseGeocode($lat, $lng);
-            if ($nominatim !== null) {
-                $addr = $nominatim['address'] ?? [];
+            $geocoded = $this->reverseGeocode($lat, $lng);
+            if ($geocoded !== null) {
+                $addr = $geocoded['address'] ?? [];
                 foreach (['city', 'voivodeship', 'postcode', 'county', 'municipality', 'district'] as $field) {
                     if (!empty($addr[$field])) {
                         $draft->address->{$field} = $addr[$field];
@@ -640,9 +641,10 @@ final class ReportMcpTools {
     private const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 
     /**
-     * Reverse geocoder override for tests (Nominatim is a plain function and
-     * cannot be stubbed). Defaults to \geo\Nominatim — the same endpoint the
-     * web form calls. Returns the Nominatim response shape:
+     * Reverse geocoder override for tests (geocoding functions cannot be
+     * stubbed). Defaults to \geo\reverseGeocode — the same merged MapBox/
+     * Nominatim address and unit lookup the web form uses. Returns the
+     * response shape:
      * ['address' => [...], 'sm' => \SM, 'sa' => \SM, 'saVoivodeship' => \SM], or null on failure.
      *
      * @var callable(float,float): array|null
@@ -657,7 +659,7 @@ final class ReportMcpTools {
         try {
             $result = self::$reverseGeocoder !== null
                 ? call_user_func(self::$reverseGeocoder, $lat, $lng)
-                : \geo\Nominatim($lat, $lng);
+                : \geo\reverseGeocode($lat, $lng);
             return is_array($result) ? $result : null;
         } catch (\Throwable $e) {
             // Non-fatal: keep whatever the caller supplied; the web's geo

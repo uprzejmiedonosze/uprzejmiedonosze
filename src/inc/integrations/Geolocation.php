@@ -174,6 +174,41 @@ function addressFromMapBox(array $mapBox, string $lat, string $lng): array {
 }
 
 /**
+ * Reverse geocoding shared by the report forms (web /api/geo/…/n and MCP):
+ * MapBox's precise address (house number) wins for the display address,
+ * city, voivodeship and postcode; Nominatim supplies the rest (gmina/powiat/
+ * district) and the recipient units. Mirrors the web form's MapBox-first
+ * merge in src/js/lib/geolocation.js (issue #164).
+ */
+function reverseGeocode(float $lat, float $lng): array {
+    $result = Nominatim($lat, $lng);
+    try {
+        $mapBox = MapBox($lat, $lng)['address'] ?? [];
+    } catch (\Throwable $e) {
+        // MapBox is an enhancement, not a requirement: keep the Nominatim
+        // address and units when it fails.
+        log_info("MapBox address merge failed for $lat,$lng: {$e->getMessage()}");
+        return $result;
+    }
+    $result['address'] = mergeAddress($result['address'], $mapBox);
+    return $result;
+}
+
+/**
+ * Applies MapBox's house-number-level fields to a Nominatim address, exactly
+ * like the web form: only the fields MapBox actually returns replace the
+ * Nominatim ones; gmina/powiat/district stay from Nominatim.
+ */
+function mergeAddress(array $address, array $mapBox): array {
+    foreach (['address', 'city', 'voivodeship', 'postcode'] as $field) {
+        if (!empty($mapBox[$field])) {
+            $address[$field] = $mapBox[$field];
+        }
+    }
+    return $address;
+}
+
+/**
  * Gmina and powiat for a point, from Nominatim's polygon containment
  * (zoom=10). Plain reverse geocoding (zoom=18) returns the address of the
  * *nearest object*, which near a gmina border can sit on the other side of it
