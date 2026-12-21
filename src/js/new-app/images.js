@@ -81,9 +81,13 @@ export async function checkFile(file, id) {
   } catch (err) {
     revokeObjectUrl(previewUrl)
     imageError(id, err.message || String(err));
-    Sentry.captureException(err, {
-      extra: { fileType: file.type }
-    });
+    if (err instanceof ImageDecodeError) {
+      addFallbackBreadcrumb(err, { decoder: 'img', fileType: file.type })
+    } else {
+      Sentry.captureException(err, {
+        extra: { fileType: file.type }
+      });
+    }
   }
 
 }
@@ -188,11 +192,20 @@ function assetUrl(path) {
   return '/' + path
 }
 
+// The browser could not decode the user's file (corrupt or unsupported). Expected
+// user-side condition: the user gets a message, it is not reported to Sentry.
+class ImageDecodeError extends Error {
+  constructor() {
+    super('Nie można wczytać zdjęcia')
+    this.name = 'ImageDecodeError'
+  }
+}
+
 function loadImage(src) {
   return new Promise((resolve, reject) => {
     const img = document.createElement('img')
     img.onload = () => resolve(img)
-    img.onerror = () => reject(new Error('Nie można wczytać zdjęcia'))
+    img.onerror = () => reject(new ImageDecodeError())
     img.src = src
   })
 }
