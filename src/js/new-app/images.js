@@ -80,6 +80,12 @@ export async function checkFile(file, id) {
     }
   } catch (err) {
     revokeObjectUrl(previewUrl)
+    // The browser could not read the file from disk (deleted, moved, cloud-only,
+    // permission revoked, camera still writing). Nothing we can fix: tell the user, skip Sentry.
+    if (err?.name === 'NotReadableError' || err?.name === 'NotFoundError') {
+      Sentry.addBreadcrumb({ category: 'image-read', level: 'warning', message: String(err) })
+      return imageError(id, 'Nie udało się odczytać pliku ze zdjęciem. Sprawdź, czy plik nadal istnieje na urządzeniu (nie jest tylko w chmurze), i wybierz zdjęcie ponownie.')
+    }
     imageError(id, err.message || String(err));
     Sentry.captureException(err, {
       extra: { fileType: file.type }
