@@ -145,6 +145,12 @@ $app->group('/api', function (RouteCollectorProxy $group) { // JSON API
     ->add(new JsonMiddleware())
     ->add(new JsonBodyParser());
 
+// Rozszerzenie Gmaila (tools/gmail-extension): sesja admina; POST, żeby adresy nie trafiały do logów nginx.
+$app->post('/api/admin/contacts', SessionApiHandler::class . ':contacts')
+    ->add(new AdminMiddleware())
+    ->add(new JsonMiddleware())
+    ->add(new JsonBodyParser());
+
 $app->group('/api/chat', function (RouteCollectorProxy $group) { // asystent AI (src/inc/assistant/)
     $group->get('', ChatHandler::class . ':history');
     $group->get('/unread', ChatHandler::class . ':unread');

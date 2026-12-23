@@ -1,0 +1,13 @@
+.ud-contact {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: #fef7e0;
+  color: #3c4043;
+  font-size: 12px;
+  font-weight: normal;
+  line-height: 18px;
+  white-space: nowrap;
+  vertical-align: middle;
+}

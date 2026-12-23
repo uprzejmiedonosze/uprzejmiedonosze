@@ -10,6 +10,7 @@ require(__DIR__ . '/Webhook.php');
 require(__DIR__ . '/Semaphore.php');
 require(__DIR__ . '/Queue.php');
 require(__DIR__ . '/Patronite.php');
+require(__DIR__ . '/Contact.php');
 require(__DIR__ . '/PhotoQuota.php');
 require(__DIR__ . '/Subscription.php');
 require(__DIR__ . '/PetitionStore.php');

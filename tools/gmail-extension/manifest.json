@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Uprzejmie Donoszę – kontakty",
+  "version": "1.0.0",
+  "description": "Pokazuje w Gmailu, czy nadawca jest patronem i ma konto w Uprzejmie Donoszę (tylko dla admina).",
+  "host_permissions": ["https://uprzejmiedonosze.net/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://mail.google.com/*"],
+      "js": ["content.js"],
+      "css": ["content.css"]
+    }
+  ]
+}

@@ -69,23 +69,55 @@ function index(array $records): array {
         if (!isset($output[$email]) || $rank($entry) > $rank($output[$email])) $output[$email] = $entry;
     };
 
+    $totals = totals($records);
+
     foreach ($records as $patron) {
+        // dodatkowe adresy konta wpisane ręcznie w notatce patrona
+        $aliases = [];
+        foreach (preg_split('/[\s,;]+/', $patron["note"] ?? '', -1, PREG_SPLIT_NO_EMPTY) as $email) {
+            if (str_contains($email, "@")) $aliases[] = normalizeEmail(trim($email, ".<>()\"'"));
+        }
+        $own = normalizeEmail($patron["email"] ?? '');
         $entry = [
             "amount" => $patron["amount"],
             "note" => $patron["note"] ?? null,
-            "active" => (($patron["status"] ?? false) == 'aktywna')
-        ];
-        $put($patron["email"] ?? '', $entry);
-        // dodatkowe adresy konta wpisane ręcznie w notatce patrona
-        foreach (preg_split('/[\s,;]+/', $patron["note"] ?? '', -1, PREG_SPLIT_NO_EMPTY) as $email) {
-            if (!str_contains($email, "@")) continue;
-            $put(trim($email, ".<>()\"'"), [
+            "active" => (($patron["status"] ?? false) == 'aktywna'),
+            "emails" => array_values(array_unique(array_filter([$own, ...$aliases])))
+        ] + ($totals[$own] ?? []);
+        $put($own, $entry);
+        foreach ($aliases as $alias) {
+            $put($alias, [
                 "note" => "imported from " . $patron["email"],
                 "duplicate" => true
             ] + $entry);
         }
     }
     return $output;
+}
+
+/**
+ * E-mail => suma wpłat. Lista aktywnych podaje `totalAmount` (dokładna, obejmuje zmiany progu), lista nieaktywnych
+ * tylko liczbę obciążeń `totalCharges` na każdym progu, więc tam kwota jest szacunkiem (`estimated`).
+ * Ta sama subskrypcja (`id`) bywa na obu listach – wtedy liczy się tylko `totalAmount`.
+ */
+function totals(array $records): array {
+    $exact = $past = [];
+    foreach ($records as $i => $patron) {
+        $email = normalizeEmail($patron["email"] ?? '');
+        $id = $patron["id"] ?? "row$i";
+        if (isset($patron["totalAmount"])) $exact[$email][$id] = (float)$patron["totalAmount"];
+        elseif (isset($patron["totalCharges"])) $past[$email][] = [$id, (float)$patron["amount"] * $patron["totalCharges"]];
+    }
+
+    $totals = [];
+    foreach (array_keys($exact + $past) as $email) {
+        $estimates = 0;
+        foreach ($past[$email] ?? [] as [$id, $sum]) {
+            if (!isset($exact[$email][$id])) $estimates += $sum;
+        }
+        $totals[$email] = ["total" => array_sum($exact[$email] ?? []) + $estimates, "estimated" => $estimates > 0];
+    }
+    return $totals;
 }
 
 enum PatronieStatus:string {

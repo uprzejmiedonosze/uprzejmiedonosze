@@ -21,6 +21,16 @@ class SessionApiHandler extends AbstractHandler {
             throw new HttpNotFoundException($request, "Nie posiadasz zgłoszenia o ID {$app->id}");
     }
 
+    /** Admin: opis kontaktów (patron, konto w UD) dla rozszerzenia Gmaila. */
+    public function contacts(Request $request, Response $response): Response {
+        $emails = ((array)$request->getParsedBody())['emails'] ?? null;
+        if (!is_array($emails) || count($emails) > 50) {
+            throw new MissingParamException('emails', 'Podaj od 0 do 50 adresów');
+        }
+        $contacts = \contact\describe(array_filter($emails, 'is_string'));
+        return $this->renderJson($response, ['contacts' => (object)$contacts]);
+    }
+
     /**
      * Validates user session - BACKEND ONLY endpoint
      * Security measures:
