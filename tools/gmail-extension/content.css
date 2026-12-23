@@ -3,8 +3,8 @@
   margin-left: 8px;
   padding: 0 8px;
   border-radius: 8px;
-  background: #fef7e0;
-  color: #3c4043;
+  background: #0d7a55; /* $mpr-primary z src/scss/lib/tokens.scss */
+  color: #fff;
   font-size: 12px;
   font-weight: normal;
   line-height: 18px;
