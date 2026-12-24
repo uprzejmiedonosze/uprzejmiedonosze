@@ -375,7 +375,7 @@ class VideoReportTest extends DatabaseTestCase
         \app\save($app);
         $app = updateApplication($app, $this->now(), false, 5, $this->szczecin(), 'ZS12345', '', false, [], $user);
         $email = (new \MailGun())->formatEmail($app, false);
-        $this->assertStringContainsString('W załączeniu znajduje się zgłoszenie oraz zdjęcia w pliku zip. Jestem', $email);
+        $this->assertStringContainsString('W załączeniu znajduje się zgłoszenie oraz zdjęcia w pliku zip. Nie ' . $app->guessUserSex()['bylam'] . ' świadkiem samego momentu parkowania. Jestem', $email);
         $this->assertStringContainsString('Zdjęcia ' . $app->guessUserSex()['wykonalam'] . ' samodzielnie i nie zostały one zmanipulowane.', $email);
         $this->assertStringContainsString('świadkiem samego momentu parkowania', $email);
         $this->assertStringContainsString('agendaparkingowa.pl', $email);
