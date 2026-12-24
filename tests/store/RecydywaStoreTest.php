@@ -258,8 +258,8 @@ class RecydywaStoreTest extends DatabaseTestCase
 
         $text = $this->suggest($prior, 'f');
 
-        self::assertSame('Nieprawidłowe parkowanie tego pojazdu zgłosiłam już 3 razy (po raz pierwszy 10.04.2025, ostatnio 25.11.2026).', $text['scale']);
-        self::assertSame('Z tego 2 razy w ciągu ostatnich 3 miesięcy.', $text['recent']);
+        self::assertSame('Nieprawidłowe parkowanie tego pojazdu zgłosiłam już 3 razy (z tego 2 razy w ciągu ostatnich 3 miesięcy) – po raz pierwszy 10.04.2025, ostatnio 25.11.2026.', $text['scale']);
+        self::assertArrayNotHasKey('recent', $text);
         self::assertStringContainsString('zgłosiłam/em', $this->suggest($prior, '?')['scale']);
     }
 
