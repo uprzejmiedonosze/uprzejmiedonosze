@@ -32,11 +32,11 @@
             {% if (app.userComment ?? false) and not app.isEncrypted %}
                 {{ app.getAHrefedComment | raw }}
             {% endif %}
+        </p>
+        <p>
             {% if app.isParkingCategory and not (app.statements.witness ?? false) %}
                 Nie {{ app.guessUserSex.bylam }} świadkiem samego momentu parkowania.
             {% endif %}
-        </p>
-        <p>
             {% if app.version >= '2.5.4' %}
                 Jestem {{ config.sex.swiadoma }} odpowiedzialności karnej za złożenie fałszywego oświadczenia, wynikającej z art. 233 kk.
             {% endif %}

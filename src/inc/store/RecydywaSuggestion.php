@@ -31,12 +31,17 @@ function suggestion(array $apps, Application $current, string $viewerEmail, arra
     if (!$prior || (count($prior) === 1 && !$penalised))
         return [];
 
-    $sentences = [['key' => 'scale', 'text' => scaleSentence($prior, $viewerEmail, $sex)]];
     $count = count($prior);
 
     $recentFrom = $now->modify('-' . RECENT_DAYS . ' days');
     $recent = count(array_filter($prior, fn($app) => $date($app) >= $recentFrom));
-    if ($recent >= 2 && $recent < $count)
+    $showRecent = $recent >= 2 && $recent < $count;
+
+    // gdy wszystkie wcześniejsze zgłoszenia są własne, „z tego N razy…” trafia do nawiasu zdania głównego
+    $allMine = !array_filter($prior, fn($app) => $app->email !== $viewerEmail);
+    $recentInScale = $showRecent && $allMine && $count > 1;
+    $sentences = [['key' => 'scale', 'text' => scaleSentence($prior, $viewerEmail, $sex, $recentInScale ? $recent : null)]];
+    if ($showRecent && !$recentInScale)
         $sentences[] = ['key' => 'recent', 'text' => 'Z tego ' . times($recent) . ' w ciągu ostatnich 3 miesięcy.'];
 
     if ($penalised) {
@@ -59,8 +64,11 @@ function times(int $count): string {
     return num($count, ['razy', 'raz', 'razy']);
 }
 
-/** @param Application[] $prior posortowane od najstarszego */
-function scaleSentence(array $prior, string $viewerEmail, array $sex): string {
+/**
+ * @param Application[] $prior posortowane od najstarszego
+ * @param ?int $recent ile z własnych zgłoszeń z ostatnich 3 miesięcy (dopisywane w nawiasie)
+ */
+function scaleSentence(array $prior, string $viewerEmail, array $sex, ?int $recent = null): string {
     $mine = array_values(array_filter($prior, fn($app) => $app->email === $viewerEmail));
     $reporters = count(array_unique(array_map(fn($app) => $app->email, $prior)));
     $count = count($prior);
@@ -74,8 +82,11 @@ function scaleSentence(array $prior, string $viewerEmail, array $sex): string {
         // „parkowanie” tylko, gdy wszystkie wcześniejsze wykroczenia tego dotyczyły (nie np. jazda po chodniku)
         $parkingOnly = !array_filter($mine, fn($app) => !$app->isParkingCategory());
         $subject = $parkingOnly ? 'Nieprawidłowe parkowanie tego pojazdu {zglosilam}' : 'Ten pojazd {zglaszalam}';
+        $recentNote = $recent ? ' (z tego ' . times($recent) . ' w ciągu ostatnich 3 miesięcy)' : '';
+        if ($recentNote && $first !== $last)
+            return sexify("$subject już " . times($count) . "$recentNote – po raz pierwszy $first, ostatnio $last.", $sex);
         $when = $first === $last ? $first : "po raz pierwszy $first, ostatnio $last";
-        return sexify("$subject już " . times($count) . " ($when).", $sex);
+        return sexify("$subject już " . times($count) . " ($when)$recentNote.", $sex);
     }
 
     $subject = 'Pojazd o tym numerze rejestracyjnym był już zgłaszany';
