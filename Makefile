@@ -100,11 +100,12 @@ confirmation:
 
 .PHONY: log-from-last-prod
 log-from-last-prod: ## Commits since last prod release
-	@git log --color --pretty=format:"%cn %ci %s" $(call last-tag)..HEAD
+# 141 = SIGPIPE: the pager was closed before the end of the output, not an error.
+	@git log --color --pretty=format:"%cn %ci %s" $(call last-tag)..HEAD || [ $$? -eq 141 ]
 
 .PHONY: diff-from-last-prod
 diff-from-last-prod: ## Diff since last prod release
-	@git diff --histogram --color-words $(call last-tag) -- . ':(exclude)package-lock.json' ':(exclude)tools/package-lock.json'
+	@git diff --histogram --color-words $(call last-tag) -- . ':(exclude)composer.lock' ':(exclude)package-lock.json' ':(exclude)tools/package-lock.json' || [ $$? -eq 141 ]
 
 # ── Deployment (Docker images via GHCR) ──────────────────────────────────────
 
