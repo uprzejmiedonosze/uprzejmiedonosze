@@ -157,6 +157,7 @@ class PasskeyHandler extends AbstractHandler {
         if (!$row) {
             // Generic message: don't reveal whether the credential exists.
             \telemetry\log('passkey_login_failed', null, ['status' => 'unknown_credential']);
+            log_info('passkey: logowanie odrzucone, nieznany klucz', true);
             throw new \Exception('Logowanie passkeyem nie powiodło się', 400);
         }
 
@@ -174,6 +175,8 @@ class PasskeyHandler extends AbstractHandler {
             );
         } catch (WebAuthnException $e) {
             $isCounterRegression = str_contains($e->getMessage(), 'signature counter');
+            // anonimowe żądanie, więc właściciela klucza nie ma w prefiksie linii
+            log_info('passkey: logowanie odrzucone dla ' . logUserId($row['user_email']) . ': ' . $e->getMessage(), true);
             \telemetry\log('passkey_login_failed', null, [
                 'status' => $isCounterRegression ? 'counter_regression' : 'assertion_invalid',
             ]);
