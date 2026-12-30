@@ -2269,6 +2269,9 @@
         ],
         "email": "komendant@tomaszow-mazowiecki.ld.policja.gov.pl"
     },
+    "Tomaszów Mazowiecki": {
+        "parent": "powiat tomaszowski łódzkie"
+    },
     "Biała Podlaska-miasto": {
         "address": [
             "Komenda Miejska Policji w Białej Podlaskiej",

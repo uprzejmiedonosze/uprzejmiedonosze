@@ -115,6 +115,24 @@ class PoliceTest extends TestCase
         ])));
     }
 
+    public function testGuessTomaszowMazowieckiGoesToLocalKPPNotLodz(): void
+    {
+        // Gdy Nominatim nie poda powiatu, Geolocation buduje go z miasta
+        // ("powiat Tomaszów Mazowiecki"), co nie pasuje do klucza
+        // "powiat tomaszowski łódzkie". Wpis na poziomie miasta sprawia, że
+        // zgłoszenie nie spada na KWP w Łodzi.
+        $key = \Police::guess(new \JSONObject([
+            'city' => 'Tomaszów Mazowiecki',
+            'county' => 'gmina Tomaszów Mazowiecki',
+            'municipality' => 'powiat Tomaszów Mazowiecki',
+            'voivodeship' => 'łódzkie',
+        ]));
+        self::assertEquals('tomaszów mazowiecki', $key);
+        $police = new \Police($this->getData($key));
+        self::assertEquals('KPP w Tomaszowie Mazowieckim', $police->getShortName());
+        self::assertEquals('komendant@tomaszow-mazowiecki.ld.policja.gov.pl', $police->getEmail());
+    }
+
     private function getData(string $city): array
     {
         return json_decode(file_get_contents(__DIR__ . '/../../export/public/api/config/police.json'), true)[$city];
