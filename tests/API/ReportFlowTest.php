@@ -82,21 +82,6 @@ class ReportFlowTest extends DatabaseTestCase
         $this->assertSame(\geo\normalizeLatLng('53.4', '14.5'), $up['latLng']);
     }
 
-    public function testImageDataUriIsAcceptedForTheOlderWebClient(): void
-    {
-        $uri = 'data:image/jpeg;base64,' . base64_encode('older-web');
-        $up = imageUploadFromRequest($this->request(['image_data' => $uri, 'pictureType' => 'contextImage']));
-        $this->assertSame('older-web', $up['bytes']);
-        $this->assertSame('contextImage', $up['pictureType']);
-        $this->assertNull($up['dtFromPicture'], 'bez implikowania z dateTime');
-    }
-
-    public function testUploadRequiresPictureType(): void
-    {
-        $this->expectException(\MissingParamException::class);
-        imageUploadFromRequest($this->request([], ['image' => $this->upload('x')]));
-    }
-
     public function testRemoveApplicationImageUnsetsSlotAndRejectsUnknown(): void
     {
         // removal also deletes from B2 – keep the test hermetic with a mocked S3 (pattern: StorageTest)

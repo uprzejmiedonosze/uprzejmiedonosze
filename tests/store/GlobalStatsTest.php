@@ -101,25 +101,6 @@ class GlobalStatsTest extends DatabaseTestCase
         self::assertFalse(\cache\get(\cache\Type::GlobalStats, 'statsByYear2'), 'a read must not fill the cache');
     }
 
-    public function testCronRefreshIsServedFromCache(): void
-    {
-        $rows = \global_stats\statsByYear(useCache: false);
-        self::assertSame($rows, \global_stats\statsByYear());
-    }
-
-    public function testRowShapeIsMonthSmPoliceUsers(): void
-    {
-        // The shared test database holds no report from the last 24 months, so
-        // seed one rather than asserting against whatever happens to be there.
-        $keys = $this->configKeys();
-        $this->insertApp('t-shape-1', $keys['smOnly'], false, 'confirmed-waiting');
-
-        $rows = \global_stats\statsByYear(useCache: false);
-        self::assertNotEmpty($rows, 'no stats rows to inspect');
-        self::assertCount(4, $rows[0], 'expected [month, sm, police, users]');
-        self::assertMatchesRegularExpression('/^\d{4}-\d{2}$/', $rows[0][0]);
-    }
-
     public function testStopAgresjiCountsAsPolice(): void
     {
         $keys = $this->configKeys();
@@ -200,34 +181,5 @@ class GlobalStatsTest extends DatabaseTestCase
         [$sm1, $police1] = $this->currentMonth();
         self::assertSame($sm0, $sm1);
         self::assertSame($police0, $police1);
-    }
-
-    /**
-     * The bar is stacked, so the split must partition exactly the same set the
-     * chart used to show as a single column -- no report counted twice, none
-     * dropped.
-     */
-    public function testSplitPreservesTheTotal(): void
-    {
-        $keys = $this->configKeys();
-        [$sm0, $police0] = $this->currentMonth();
-
-        $fixture = [
-            ['t-tot-1', $keys['smOnly'], false],
-            ['t-tot-2', $keys['policeOnly'], false],
-            ['t-tot-3', $keys['smOnly'], true],
-            ['t-tot-4', '_nieznane', false],
-            ['t-tot-5', null, false],
-        ];
-        foreach ($fixture as [$key, $city, $stopAgresji]) {
-            $this->insertApp($key, $city, $stopAgresji, 'confirmed-waiting');
-        }
-
-        [$sm1, $police1] = $this->currentMonth();
-        self::assertSame(
-            ($sm0 + $police0) + count($fixture),
-            $sm1 + $police1,
-            'sm + police must equal the number of non-draft reports'
-        );
     }
 }

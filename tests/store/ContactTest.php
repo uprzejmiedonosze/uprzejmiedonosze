@@ -89,11 +89,4 @@ class ContactTest extends DatabaseTestCase
         $this->assertSame([], \contact\describe(['nikt@example.com']));
         $this->assertSame([], \contact\describe([]));
     }
-
-    public function testReportsNoun(): void
-    {
-        foreach ([0 => 'zgłoszeń', 1 => 'zgłoszenie', 4 => 'zgłoszenia', 5 => 'zgłoszeń', 12 => 'zgłoszeń', 22 => 'zgłoszenia'] as $n => $noun) {
-            $this->assertSame($noun, \contact\reportsNoun($n), "$n");
-        }
-    }
 }

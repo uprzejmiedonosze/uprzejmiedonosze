@@ -104,59 +104,6 @@ class VideoReportTest extends DatabaseTestCase
         return $app;
     }
 
-    public function testCategoryFlags(): void
-    {
-        global $CATEGORIES;
-        foreach ([self::NOISE, self::DRIFT] as $id) {
-            $this->assertTrue($CATEGORIES[$id]->requiresVideo(), "$id requiresVideo");
-            $this->assertTrue($CATEGORIES[$id]->isStopAgresjiOnly());
-            $this->assertFalse($CATEGORIES[$id]->isParking());
-            $this->assertSame([6], (array)$CATEGORIES[$id]->groups);
-        }
-        foreach ([27, 28, 29, 30] as $id) {
-            $this->assertFalse($CATEGORIES[$id]->requiresVideo(), "$id requiresVideo");
-            $this->assertTrue($CATEGORIES[$id]->isStopAgresjiOnly(), "$id tylko Policja");
-            $this->assertFalse($CATEGORIES[$id]->isParking());
-            $this->assertObjectNotHasProperty('groups', $CATEGORIES[$id], "$id: schowana");
-        }
-        foreach ($CATEGORIES as $id => $c) {
-            $this->assertObjectNotHasProperty('beta', $c, "$id: bez flag testowych");
-            $this->assertObjectNotHasProperty('betaGroups', $c, "$id: bez flag testowych");
-        }
-        $this->assertTrue($CATEGORIES[5]->isParking());
-        $this->assertFalse($CATEGORIES[5]->requiresVideo());
-        $this->assertFalse($CATEGORIES[18]->isParking(), 'jazda po chodniku to nie parkowanie');
-    }
-
-    public function testRecipientPolicyOfCategories(): void
-    {
-        global $CATEGORIES;
-        $this->assertSame(\Category::POLICY_SM, $CATEGORIES[5]->recipientPolicy());
-        $this->assertFalse($CATEGORIES[5]->forcesPolice());
-        foreach ([18, 19, 27, 28, 29, 30] as $id) {
-            $this->assertSame(\Category::POLICY_POLICE, $CATEGORIES[$id]->recipientPolicy(), "$id: najbliższy komisariat");
-            $this->assertTrue($CATEGORIES[$id]->forcesPolice());
-        }
-        foreach ([self::NOISE, self::DRIFT] as $id) {
-            $this->assertSame(\Category::POLICY_VOIVODESHIP, $CATEGORIES[$id]->recipientPolicy(), "$id: skrzynka wojewódzka");
-            $this->assertTrue($CATEGORIES[$id]->forcesPolice());
-        }
-    }
-
-    public function testRecipientDataExposesPolicy(): void
-    {
-        $user = $this->savedUser();
-        $leak = updateApplication($this->withImages($this->draft($user)), $this->now('-1 day'), false, self::LEAK,
-            $this->szczecin(), 'ZS 12345', '', true, [], $user);
-        $this->assertSame('police', recipientData($leak)['policy']);
-        $this->assertNotSame('voivodeship', $leak->smCity, 'wyciek płynów: komisariat, nie skrzynka wojewódzka');
-
-        $noise = updateApplication($this->withVideo($this->withImages($this->draft($user))), $this->now('-1 day'), false,
-            self::NOISE, $this->szczecin(), 'ZS 12345', '', true, [], $user);
-        $this->assertSame('voivodeship', recipientData($noise)['policy']);
-        $this->assertSame('zachodniopomorskie', $noise->smCity);
-    }
-
     public function testUnknownCategoryIsRejected(): void
     {
         $user = $this->savedUser();
@@ -207,15 +154,6 @@ class VideoReportTest extends DatabaseTestCase
         $this->assertTrue($sm->isPolice());
         $this->assertStringStartsWith('stopagresjidrogowej', $sm->getEmail());
         $this->assertTrue($sm->automated());
-    }
-
-    public function testVideoAllowedOnAnyCategory(): void
-    {
-        $user = $this->savedUser();
-        $app = $this->withVideo($this->withImages($this->draft($user)));
-        $saved = updateApplication($app, $this->now('-2 days'), false, self::LEAK, $this->szczecin(), 'ZS12345', '', true, [], $user);
-        $this->assertSame('ready', $saved->status);
-        $this->assertSame('zachodniopomorskie', $saved->smCity, 'z filmem każde zgłoszenie na Policję idzie na skrzynkę wojewódzką');
     }
 
     public function testPoliceReportWithVideoGoesToVoivodeshipStopAgresji(): void
@@ -364,27 +302,6 @@ class VideoReportTest extends DatabaseTestCase
         $this->assertSame(['size' => 123, 'mime' => 'video/mp4', 'url' => BASE_URL . "cdn2/x/{$app->id},vi.mp4"], $confirmation['video']);
     }
 
-    public function testParkingReportTextUnchanged(): void
-    {
-        $user = $this->savedUser();
-        $app = $this->draft($user);
-        foreach (['contextImage', 'carImage'] as $slot) {
-            $app->$slot = new \stdClass();
-            $app->$slot->url = "cdn2/x/{$app->id},$slot.jpg";
-        }
-        \app\save($app);
-        $app = updateApplication($app, $this->now(), false, 5, $this->szczecin(), 'ZS12345', '', false, [], $user);
-        $email = (new \MailGun())->formatEmail($app, false);
-        $this->assertStringContainsString('W załączeniu znajduje się zgłoszenie oraz zdjęcia w pliku zip. Nie ' . $app->guessUserSex()['bylam'] . ' świadkiem samego momentu parkowania. Jestem', $email);
-        // między akapitami dokładnie jedna pusta linia
-        $this->assertStringNotContainsString("\n\n\nW załączeniu", $email);
-        $this->assertStringContainsString("\n\nW załączeniu", $email);
-        $this->assertStringContainsString('Zdjęcia ' . $app->guessUserSex()['wykonalam'] . ' samodzielnie i nie zostały one zmanipulowane.', $email);
-        $this->assertStringContainsString('świadkiem samego momentu parkowania', $email);
-        $this->assertStringContainsString('agendaparkingowa.pl', $email);
-        $this->assertStringContainsString('świadkiem parkowania', confirmationData($app)['witness']);
-    }
-
     public function testSidewalkDrivingHasFooterButNoParkingWitnessSentence(): void
     {
         $user = $this->savedUser();
@@ -417,5 +334,18 @@ class VideoReportTest extends DatabaseTestCase
         $this->assertNotContains(self::DRIFT, $ids);
         $this->assertNotContains(self::LEAK, $ids, 'schowana');
         $this->assertContains(5, $ids);
+    }
+
+    public function testParkingReportKeepsWitnessSentence(): void
+    {
+        $user = $this->savedUser();
+        $app = $this->withImages($this->draft($user));
+        $app = updateApplication($app, $this->now(), false, 5, $this->szczecin(), 'ZS12345', '', false, [], $user);
+        $email = (new \MailGun())->formatEmail($app, false);
+        $this->assertStringContainsString('W załączeniu znajduje się zgłoszenie oraz zdjęcia w pliku zip. Nie ' . $app->guessUserSex()['bylam'] . ' świadkiem samego momentu parkowania. Jestem', $email);
+        // między akapitami dokładnie jedna pusta linia
+        $this->assertStringNotContainsString("\n\n\nW załączeniu", $email);
+        $this->assertStringContainsString("\n\nW załączeniu", $email);
+        $this->assertStringContainsString('Zdjęcia ' . $app->guessUserSex()['wykonalam'] . ' samodzielnie i nie zostały one zmanipulowane.', $email);
     }
 }

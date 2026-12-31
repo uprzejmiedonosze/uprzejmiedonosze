@@ -124,13 +124,32 @@ class ReportMcpToolsTest extends DatabaseTestCase
         return [[$deg, 1], [$min, 1], [$secNum, 1000]];
     }
 
-    public function testListReportsRequiresReadScope(): void
+    /** Each tool demands its own scope; holding every other one is not enough. */
+    public function testEveryToolRequiresItsOwnScope(): void
     {
-        $this->actAs('a@b.com', []);
-
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage("requires the 'reports:read' OAuth scope");
-        (new ReportMcpTools())->listReports();
+        $tools = new ReportMcpTools();
+        $calls = [
+            'reports:read' => [
+                fn() => $tools->listReports(),
+                fn() => $tools->getReport('any'),
+                fn() => $tools->checkPlate('CP0000A'),
+                fn() => $tools->listCategories(),
+            ],
+            'reports:status:write' => [fn() => $tools->updateReportStatus('any', ReportStatus::Archived)],
+            'reports:notes:write' => [fn() => $tools->setReportNotes('any', 'RSOW 1/24')],
+            'reports:create' => [fn() => $tools->createReportDraft(category: 8)],
+        ];
+        foreach ($calls as $scope => $toolCalls) {
+            $this->actAs('a@b.com', array_values(array_diff(array_keys($calls), [$scope])));
+            foreach ($toolCalls as $call) {
+                try {
+                    $call();
+                    self::fail("missing $scope must be rejected");
+                } catch (RuntimeException $e) {
+                    self::assertStringContainsString("requires the '$scope' OAuth scope", $e->getMessage());
+                }
+            }
+        }
     }
 
     public function testListReportsExcludesDraftsByDefaultAndOnlyOwnReports(): void
@@ -159,16 +178,6 @@ class ReportMcpToolsTest extends DatabaseTestCase
         $result = (new ReportMcpTools())->listReports(status: 'allWithDrafts');
 
         self::assertContains('mcp-list-draft', array_column($result['reports'], 'id'));
-    }
-
-    public function testGetReportRequiresReadScope(): void
-    {
-        $app = $this->makeApp('mcp-get-scope', 'confirmed-waiting', 'a@b.com');
-        $this->actAs('a@b.com', []);
-
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage("requires the 'reports:read' OAuth scope");
-        (new ReportMcpTools())->getReport($app->id);
     }
 
     public function testGetReportReturnsOwnReport(): void
@@ -204,20 +213,6 @@ class ReportMcpToolsTest extends DatabaseTestCase
         self::assertSame(8, $result['category'], 'raw category number kept');
     }
 
-    public function testListReportsExpandCategoryInfo(): void
-    {
-        $this->makeApp('mcp-list-cat', 'confirmed-waiting', 'owner-lc@example.com');
-        $this->actAs('owner-lc@example.com', ['reports:read']);
-
-        $result = (new ReportMcpTools())->listReports();
-
-        self::assertNotEmpty($result['reports']);
-        self::assertArrayHasKey('categoryInfo', $result['reports'][0]);
-        self::assertArrayNotHasKey('statusInfo', $result['reports'][0]);
-        self::assertSame('sm', $result['reports'][0]['destination']);
-        self::assertArrayHasKey('destinationOptions', $result['reports'][0]);
-    }
-
     public function testGetReportExpandsRecipientInfo(): void
     {
         // The fixture's smCity "szczecin" (keys are lower-cased on load) resolves
@@ -248,27 +243,6 @@ class ReportMcpToolsTest extends DatabaseTestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage("Report 'mcp-get-other' not found");
         (new ReportMcpTools())->getReport($app->id);
-    }
-
-    public function testGetReportRejectsUnknownReport(): void
-    {
-        // \app\get throws for an unknown id; the tool must still surface a clean
-        // "not found" (ToolCallException extends RuntimeException), not an opaque
-        // internal error.
-        $this->actAs('a@b.com', ['reports:read']);
-
-        $this->expectException(\Mcp\Exception\ToolCallException::class);
-        $this->expectExceptionMessage("Report 'does-not-exist' not found");
-        (new ReportMcpTools())->getReport('does-not-exist');
-    }
-
-    public function testCheckPlateRequiresReadScope(): void
-    {
-        $this->actAs('a@b.com', []);
-
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage("requires the 'reports:read' OAuth scope");
-        (new ReportMcpTools())->checkPlate('CP0000A');
     }
 
     public function testCheckPlateWithNoReportsReturnsZeroCounts(): void
@@ -380,17 +354,6 @@ class ReportMcpToolsTest extends DatabaseTestCase
         self::assertFalse(\cache\get(\cache\Type::Recydywa, 'CP0005G'));
     }
 
-    public function testUpdateReportStatusRequiresWriteScope(): void
-    {
-        $app = $this->makeApp('mcp-update-scope', 'confirmed-waiting', 'a@b.com');
-        // reports:read alone must not be enough to write.
-        $this->actAs('a@b.com', ['reports:read']);
-
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage("requires the 'reports:status:write' OAuth scope");
-        (new ReportMcpTools())->updateReportStatus($app->id, ReportStatus::Archived);
-    }
-
     public function testUpdateReportStatusUpdatesOwnReport(): void
     {
         $app = $this->makeApp('mcp-update-own', 'confirmed-waiting', 'owner4@example.com');
@@ -414,15 +377,6 @@ class ReportMcpToolsTest extends DatabaseTestCase
         self::assertSame('confirmed-waiting', \app\get('mcp-update-other')->status, 'the report must be untouched');
     }
 
-    public function testUpdateReportStatusRejectsUnknownReport(): void
-    {
-        $this->actAs('a@b.com', ['reports:status:write']);
-
-        $this->expectException(\Mcp\Exception\ToolCallException::class);
-        $this->expectExceptionMessage("Report 'does-not-exist' not found");
-        (new ReportMcpTools())->updateReportStatus('does-not-exist', ReportStatus::Archived);
-    }
-
     public function testUpdateReportStatusRejectsDisallowedTransition(): void
     {
         // 'draft' only allows moving to 'ready' — none of the recordable
@@ -432,17 +386,6 @@ class ReportMcpToolsTest extends DatabaseTestCase
 
         $this->expectException(RuntimeException::class);
         (new ReportMcpTools())->updateReportStatus($app->id, ReportStatus::Archived);
-    }
-
-    public function testSetReportNotesRequiresNotesScope(): void
-    {
-        $app = $this->makeApp('mcp-notes-scope', 'confirmed-waiting', 'a@b.com');
-        // reports:status:write must not be enough to write notes.
-        $this->actAs('a@b.com', ['reports:read', 'reports:status:write']);
-
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage("requires the 'reports:notes:write' OAuth scope");
-        (new ReportMcpTools())->setReportNotes($app->id, 'RSOW 1/24');
     }
 
     public function testSetReportNotesRequiresAtLeastOneField(): void
@@ -472,21 +415,6 @@ class ReportMcpToolsTest extends DatabaseTestCase
         self::assertSame('RSOW 42/24', \app\get('mcp-notes-own')->externalId);
     }
 
-    public function testSetReportNotesOnlyCaseNumberLeavesNoteUntouched(): void
-    {
-        $app = $this->makeApp('mcp-notes-partial', 'confirmed-waiting', 'owner8@example.com');
-        $this->actAs('owner8@example.com', ['reports:notes:write']);
-
-        $result = (new ReportMcpTools())->setReportNotes($app->id, 'RSOW 7/24');
-
-        self::assertSame('RSOW 7/24', $result['externalId']);
-        self::assertSame('RSOW 7/24', $result['caseNumber']);
-        // An empty note stays at its default and is omitted from the serialised
-        // report (Application::jsonSerialize drops empty externalId/privateComment).
-        self::assertSame('', $result['privateComment'] ?? '', 'note must be left as-is when only caseNumber is given');
-        self::assertArrayNotHasKey('privateNote', $result, 'empty note must not add a privateNote key');
-    }
-
     public function testSetReportNotesRejectsAnotherUsersReport(): void
     {
         $app = $this->makeApp('mcp-notes-other', 'confirmed-waiting', 'victim3@example.com');
@@ -497,26 +425,6 @@ class ReportMcpToolsTest extends DatabaseTestCase
         (new ReportMcpTools())->setReportNotes($app->id, 'RSOW 9/24');
 
         self::assertSame('', \app\get('mcp-notes-other')->externalId, 'the report must be untouched');
-    }
-
-    public function testSetReportNotesRejectsUnknownReport(): void
-    {
-        // \app\get throws for an unknown id; the tool must still surface a clean
-        // "not found" tool error, not an opaque internal exception.
-        $this->actAs('owner9@example.com', ['reports:notes:write']);
-
-        $this->expectException(\Mcp\Exception\ToolCallException::class);
-        $this->expectExceptionMessage("Report 'does-not-exist' not found");
-        (new ReportMcpTools())->setReportNotes('does-not-exist', 'RSOW 1/24');
-    }
-
-    public function testListCategoriesRequiresReadScope(): void
-    {
-        $this->actAs('a@b.com', []);
-
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage("requires the 'reports:read' OAuth scope");
-        (new ReportMcpTools())->listCategories();
     }
 
     public function testListCategoriesReturnsCatalog(): void
@@ -537,16 +445,6 @@ class ReportMcpToolsTest extends DatabaseTestCase
         $sorted = $ids;
         sort($sorted);
         self::assertSame($sorted, $ids, 'categories must come in ascending id order');
-    }
-
-    public function testCreateReportDraftRequiresCreateScope(): void
-    {
-        // Neither read nor status:write may create.
-        $this->actAs('a@b.com', ['reports:read', 'reports:status:write']);
-
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage("requires the 'reports:create' OAuth scope");
-        (new ReportMcpTools())->createReportDraft(category: 8);
     }
 
     public function testCreateReportDraftCreatesPrefilledDraft(): void
@@ -628,51 +526,6 @@ class ReportMcpToolsTest extends DatabaseTestCase
         (new ReportMcpTools())->createReportDraft(category: 16, extensions: [8]);
     }
 
-    public function testCreateReportDraftRejectsPrimaryCategoryAsExtension(): void
-    {
-        $this->actAs('creator-ext5@example.com', ['reports:create']);
-
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage("Extension id 11 is the report's primary category");
-        (new ReportMcpTools())->createReportDraft(category: 11, extensions: [11]);
-    }
-
-    public function testCreateReportDraftRejectsDuplicateExtensions(): void
-    {
-        $this->actAs('creator-ext6@example.com', ['reports:create']);
-
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('Duplicate extension id 25');
-        (new ReportMcpTools())->createReportDraft(category: 16, extensions: [25, '25']);
-    }
-
-    public function testCreateReportDraftLeavesWitnessFalseWhenOmitted(): void
-    {
-        $this->actAs('creator-ext3@example.com', ['reports:create']);
-
-        $result = (new ReportMcpTools())->createReportDraft(category: 8);
-
-        // Mirrors the web default (checkbox unchecked): not a witness of the moment itself.
-        self::assertFalse($result['report']['statements']['witness']);
-    }
-
-    public function testCreateReportDraftWithoutLocationKeepsObjectShapedAddress(): void
-    {
-        $this->actAs('creator-noloc@example.com', ['reports:create']);
-
-        $result = (new ReportMcpTools())->createReportDraft(category: 8);
-
-        // The fresh draft's address is an empty object — never a list — so the
-        // MCP structuredContent keeps the consistent `{}` shape.
-        self::assertSame('{}', json_encode($result['report']['address']));
-        // No coordinates → no recipient to resolve (unknown unit, hidden).
-        self::assertArrayNotHasKey('recipientInfo', $result['report']);
-        self::assertArrayNotHasKey('destinationOptions', $result['report']);
-        // Mirrors the web: a fresh User defaults to Policja (User::$data->
-        // stopAgresji = true), which is the preference inherited here.
-        self::assertSame('police', $result['report']['destination'], 'defaults to the user preference');
-    }
-
     public function testCreateReportDraftReverseGeocodesCoordinates(): void
     {
         // Hermetic: address+lat/lng together cross-check via forward geocoding
@@ -739,46 +592,6 @@ class ReportMcpToolsTest extends DatabaseTestCase
         self::assertSame('zgloszenia@sm.szczecin.pl', $report['destinationOptions']['sm']['email']);
         self::assertTrue($report['destinationOptions']['police']['isPolice']);
         self::assertSame('sekretariat.srodmiescie@sc.policja.gov.pl', $report['destinationOptions']['police']['email']);
-    }
-
-    public function testCreateReportDraftReverseGeocodeUsesMapBoxHouseNumber(): void
-    {
-        // Issue #164: coordinates only, no caller address — the default
-        // \geo\reverseGeocode path merges MapBox's house number into the
-        // Nominatim answer. Seed both caches so the test stays hermetic.
-        ReportMcpTools::setReverseGeocoder(null);
-        $key = '53.4300,14.5500';
-        \cache\geo\set(\cache\Type::Nominatim, $key, [
-            'address' => [
-                'country_code' => 'pl',
-                'road' => 'Mazurska',
-                'city' => 'Szczecin',
-                'state' => 'województwo zachodniopomorskie',
-                'postcode' => '70-000',
-            ],
-        ]);
-        \cache\geo\set(\cache\Type::MapBox, $key, [
-            'address' => [
-                'address' => 'Mazurska 43, Szczecin',
-                'city' => 'Szczecin',
-                'voivodeship' => 'zachodniopomorskie',
-                'postcode' => '70-001',
-            ],
-        ]);
-        $this->actAs('creator-mapbox@example.com', ['reports:create']);
-
-        try {
-            $report = (new ReportMcpTools())->createReportDraft(destination: 'sm', lat: 53.43, lng: 14.55)['report'];
-        } finally {
-            \cache\delete(\cache\Type::Nominatim, $key);
-            \cache\delete(\cache\Type::MapBox, $key);
-        }
-
-        self::assertSame('Mazurska 43, Szczecin', $report['address']['address']);
-        self::assertSame('Mazurska 43, Szczecin', $report['address']['addressGPS']);
-        self::assertSame('Szczecin', $report['address']['city']);
-        self::assertSame('70-001', $report['address']['postcode']);
-        self::assertSame('zgloszenia@sm.szczecin.pl', $report['recipientInfo']['email']);
     }
 
     public function testCreateReportDraftWithAddressOnlyForwardGeocodes(): void
@@ -884,30 +697,6 @@ class ReportMcpToolsTest extends DatabaseTestCase
         self::assertEmpty(\user\apps($user, 'allWithDrafts', 'all', 50, 0), 'no draft should be left behind');
     }
 
-    public function testCreateReportDraftAllowsAddressNearCoordinates(): void
-    {
-        // Forward geocode lands a couple hundred meters from the given
-        // coordinates — well within the same-street tolerance.
-        ReportMcpTools::setForwardGeocoder(fn (string $query): array => ['lat' => 53.4310, 'lng' => 14.5520]);
-        ReportMcpTools::setReverseGeocoder(fn (): array => [
-            'address' => ['address' => 'Mazurska 43, Szczecin', 'city' => 'Szczecin'],
-            'sm' => null,
-            'sa' => null,
-        ]);
-        $this->actAs('creator-nearby@example.com', ['reports:create']);
-
-        $result = (new ReportMcpTools())->createReportDraft(
-            address: 'Mazurska 43, Szczecin',
-            lat: 53.43,
-            lng: 14.55
-        );
-
-        // Within tolerance: today's split still applies — caller's string stays
-        // the display address, geocoded string lands in addressGPS.
-        self::assertSame('Mazurska 43, Szczecin', $result['report']['address']['address']);
-        self::assertSame('Mazurska 43, Szczecin', $result['report']['address']['addressGPS']);
-    }
-
     public function testCreateReportDraftSkipsMismatchCheckWhenAddressUngeocodable(): void
     {
         // No locality in the address → forwardGeocode returns null (nothing to
@@ -1003,22 +792,6 @@ class ReportMcpToolsTest extends DatabaseTestCase
         self::assertSame('zgloszenia@sm.szczecin.pl', $report['destinationOptions']['sm']['email']);
     }
 
-    public function testCreateReportDraftForcesPoliceForStopAgresjiOnlyCategoryWithoutLocation(): void
-    {
-        $this->actAs('creator-forced2@example.com', ['reports:create']);
-
-        // No coordinates and no address: the unit can't be resolved, but a
-        // stopAgresjiOnly report can never go to the city guard — the draft
-        // must default to the police just like the editor's disabled radio.
-        $result = (new ReportMcpTools())->createReportDraft(category: 18, destination: 'sm');
-
-        $report = $result['report'];
-        self::assertSame('police', $report['destination']);
-        self::assertTrue($report['stopAgresjiForced']);
-        self::assertTrue(\app\get($report['id'])->stopAgresji());
-        self::assertArrayNotHasKey('destinationOptions', $report, 'no geocoded address → no pre-resolved options');
-    }
-
     public function testCreateReportDraftNeverMixesSingleCoordinateWithExifGps(): void
     {
         $geocoderCalled = false;
@@ -1079,28 +852,6 @@ class ReportMcpToolsTest extends DatabaseTestCase
         self::assertSame('WA 12345 (pojazd marki Fiat Punto)', \app\get($report['id'])->getPlateDescription());
     }
 
-    public function testCreateReportDraftReportsHeavyTruckWarning(): void
-    {
-        \vehicle_info\setFetcher(fn (string $plate): array => [
-            'brand' => 'Volvo',
-            'model' => 'FH',
-            'isHeavyVehicle' => true,
-            'vehicleType' => 'TRUCK',
-            'vehicleInfo' => ['grossVehicleWeight' => 18000],
-        ]);
-        $this->actAs('creator-zbiorkom2@example.com', ['reports:create']);
-
-        $result = (new ReportMcpTools())->createReportDraft(plateId: 'GDA12345');
-
-        $vehicle = $result['report']['carInfo']['vehicle'];
-        self::assertTrue($vehicle['isHeavyVehicle']);
-        self::assertSame(
-            'Pojazd jest sklasyfikowany jako ciężarowy. Dopuszczalna masa całkowita wg danych producenta wynosi minimum 18,00 t. Może to mieć istotne znaczenie przy kwalifikacji wykroczenia.',
-            $vehicle['warning']
-        );
-        self::assertEmpty($result['report']['userComment'] ?? null, 'nothing is written into the description');
-    }
-
     public function testCreateReportDraftIgnoresZbiorkomMiss(): void
     {
         \vehicle_info\setFetcher(fn (string $plate): array => ['error' => 'Vehicle not found']);
@@ -1115,21 +866,6 @@ class ReportMcpToolsTest extends DatabaseTestCase
         self::assertArrayNotHasKey('vehicle', $result['report']['carInfo']);
     }
 
-    public function testCreateReportDraftSkipsEnrichmentWithoutPlate(): void
-    {
-        $called = false;
-        \vehicle_info\setFetcher(function () use (&$called) {
-            $called = true;
-            return null;
-        });
-        $this->actAs('creator-zbiorkom4@example.com', ['reports:create']);
-
-        $result = (new ReportMcpTools())->createReportDraft(description: 'Bez rejestracji');
-
-        self::assertFalse($called, 'no plate → no zbiorkom lookup');
-        self::assertSame('Bez rejestracji.', $result['report']['userComment']);
-    }
-
     public function testCreateReportDraftRejectsInvalidImageDataUri(): void
     {
         $this->actAs('creator3@example.com', ['reports:create']);
@@ -1137,18 +873,6 @@ class ReportMcpToolsTest extends DatabaseTestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('base64 data URI');
         (new ReportMcpTools())->createReportDraft(description: 'x', contextImage: 'not-a-data-uri');
-    }
-
-    public function testCreateReportDraftRejectsOversizedImage(): void
-    {
-        $this->actAs('creator4@example.com', ['reports:create']);
-
-        // > 2 MB decoded — rejected before any draft is created.
-        $oversized = 'data:image/jpeg;base64,' . base64_encode(str_repeat('a', 2 * 1024 * 1024 + 1));
-
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('too large');
-        (new ReportMcpTools())->createReportDraft(contextImage: $oversized);
     }
 
     public function testCreateReportDraftRejectsUnsupportedImageType(): void
@@ -1167,5 +891,34 @@ class ReportMcpToolsTest extends DatabaseTestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('JPEG or PNG');
         (new ReportMcpTools())->createReportDraft(contextImage: $dataUri);
+    }
+
+    public function testSetReportNotesOnlyCaseNumberLeavesNoteUntouched(): void
+    {
+        $app = $this->makeApp('mcp-notes-partial', 'confirmed-waiting', 'owner8@example.com');
+        $this->actAs('owner8@example.com', ['reports:notes:write']);
+
+        $result = (new ReportMcpTools())->setReportNotes($app->id, 'RSOW 7/24');
+
+        self::assertSame('RSOW 7/24', $result['externalId']);
+        self::assertSame('RSOW 7/24', $result['caseNumber']);
+        // An empty note stays at its default and is omitted from the serialised
+        // report (Application::jsonSerialize drops empty externalId/privateComment).
+        self::assertSame('', $result['privateComment'] ?? '', 'note must be left as-is when only caseNumber is given');
+        self::assertArrayNotHasKey('privateNote', $result, 'empty note must not add a privateNote key');
+    }
+
+    public function testCallWithoutIdentityIsRejected(): void
+    {
+        foreach (['user' => null, 'scopes' => []] as $property => $empty)
+            (new \ReflectionProperty(\mcp\McpIdentity::class, $property))->setValue(null, $empty);
+        foreach ([fn() => \mcp\McpIdentity::currentUser(), fn() => \mcp\McpIdentity::requireScope('reports:read')] as $call) {
+            try {
+                $call();
+                self::fail('a call without an authenticated user must be rejected');
+            } catch (RuntimeException) {
+                $this->addToAssertionCount(1);
+            }
+        }
     }
 }

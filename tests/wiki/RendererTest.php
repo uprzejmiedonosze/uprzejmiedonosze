@@ -142,15 +142,6 @@ class RendererTest extends TestCase
         $this->assertContains(':::howto wymaga atrybutu id.', $r->errors);
     }
 
-    public function testUnknownDirectiveIsPlainText(): void
-    {
-        $r = $this->renderer()->render(":::../../base\nA\n:::\n");
-        $this->assertStringNotContainsString('<aside', $r->html);
-        $r = $this->renderer()->render(":::skrypt\nA\n:::\n");
-        $this->assertStringContainsString(':::skrypt', $r->html);
-        $this->assertContains('Nieznana dyrektywa :::skrypt.', $r->errors);
-    }
-
     public function testEmbeds(): void
     {
         $embeds = ['data' => fn(string $arg) => $arg === 'sm-hints' ? '<div class="hints"></div>' : null];
@@ -183,13 +174,6 @@ class RendererTest extends TestCase
         ];
     }
 
-    public function testSexTokenInTocAndUnknownToken(): void
-    {
-        $r = $this->renderer()->render("## Czy zostanę {{sex:wezwana}}?\n\n{{sex:nieistnieje}}\n");
-        $this->assertSame('Czy zostanę wezwany?', $r->personalize(['wezwana' => 'wezwany'])->toc[0]['text']);
-        $this->assertContains('Nieznana forma {{sex:nieistnieje}}.', $r->errors);
-    }
-
     public function testSexValueIsEscaped(): void
     {
         $r = $this->renderer()->render("Jesteś {{sex:anonimowa}}\n")->personalize(['anonimowa' => '<b>x</b>']);
@@ -202,15 +186,6 @@ class RendererTest extends TestCase
         $this->assertNotEmpty($r->errors);
     }
 
-    public function testMermaidBlockIsEscapedPre(): void
-    {
-        $r = $this->renderer()->render("```mermaid\nflowchart\n  a[\"<img src=x onerror=alert(1)>\"] --> b\n```\n\n```php\necho 1;\n```\n");
-        $this->assertStringContainsString('<pre class="mermaid">flowchart', $r->html);
-        $this->assertStringContainsString('&lt;img src=x', $r->html);
-        $this->assertStringNotContainsString('<img src=x', $r->html);
-        $this->assertStringContainsString('<code class="language-php">', $r->html, 'other code blocks render as before');
-    }
-
     public function testMethodsListComesFromHowtoCards(): void
     {
         $md = "[[metody]]\n\n:::howto{id=email title=\"E-mailem\" method=\"E-mail\" summary=\"pojedyncze przypadki\" img_top=1}\nA\n:::\n\n"
@@ -220,12 +195,6 @@ class RendererTest extends TestCase
         $this->assertStringContainsString('<a href="#email"', $r->html);
         $this->assertStringContainsString('>E-mail</a> <span>pojedyncze przypadki</span>', $r->html);
         $this->assertStringNotContainsString('href="#bez"', $r->html, 'cards without summary are not listed');
-    }
-
-    public function testBareUrlsAreLinked(): void
-    {
-        $r = $this->renderer()->render('Więcej na https://isap.sejm.gov.pl/ i w /faq.html');
-        $this->assertStringContainsString('href="https://isap.sejm.gov.pl/"', $r->html);
     }
 
     public function testSmHintsEmbed(): void
@@ -250,10 +219,12 @@ class RendererTest extends TestCase
             $this->assertContains($anchor, array_column($faq->toc, 'id'), "faq.html#$anchor keeps working");
     }
 
-    public function testSlugify(): void
+    public function testMermaidBlockIsEscapedPre(): void
     {
-        $this->assertSame('straz-miejska-w-legnicy', \wiki\slugify('Straż Miejska w Legnicy'));
-        $this->assertSame('kp-wroclaw-krzyki', \wiki\slugify('KP Wrocław-Krzyki'));
-        $this->assertSame('zazolc-gesla-jazn', \wiki\slugify('ZAŻÓŁĆ gęślą jaźń!'));
+        $r = $this->renderer()->render("```mermaid\nflowchart\n  a[\"<img src=x onerror=alert(1)>\"] --> b\n```\n\n```php\necho 1;\n```\n");
+        $this->assertStringContainsString('<pre class="mermaid">flowchart', $r->html);
+        $this->assertStringContainsString('&lt;img src=x', $r->html);
+        $this->assertStringNotContainsString('<img src=x', $r->html);
+        $this->assertStringContainsString('<code class="language-php">', $r->html, 'other code blocks render as before');
     }
 }

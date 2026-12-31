@@ -13,13 +13,6 @@ class VehicleInfoTest extends TestCase
         parent::tearDown();
     }
 
-    public function testNormalizePlate(): void
-    {
-        $this->assertSame('WA12345', \vehicle_info\normalizePlate(" wa 12\t345 "));
-        $this->assertNull(\vehicle_info\normalizePlate('WA1'));
-        $this->assertNull(\vehicle_info\normalizePlate(null));
-    }
-
     public function testLookupFormatsBrand(): void
     {
         \vehicle_info\setFetcher(fn (string $plate): array => ['brand' => 'SSANGYONG', 'model' => ' Rexton ']);

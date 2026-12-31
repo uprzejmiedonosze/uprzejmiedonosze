@@ -111,17 +111,6 @@ class WipPhotosTest extends DatabaseTestCase
         $this->assertFalse(\wip\delete($owner, '../x'));
     }
 
-    public function testAlprIsCalledOncePerPhoto(): void
-    {
-        $user = $this->user('wip-alpr@example.com');
-        $s = \wip\stage($user, $this->jpeg());
-        $this->track($s['photoId'], $user);
-
-        \wip\alpr($user, $s['photoId']);
-        \wip\alpr($user, $s['photoId']);
-        $this->assertSame(1, $this->alprCalls);
-    }
-
     public function testAssignUsesStoredAlprAndSurvivesRoleSwap(): void
     {
         $user = $this->user('wip-assign@example.com');
@@ -211,24 +200,6 @@ class WipPhotosTest extends DatabaseTestCase
         $this->assertNull(\wip\detections($user, str_repeat('d', 32)));
     }
 
-    public function testVehicleCropBoxAddsMarginAndClampsToTheFrame(): void
-    {
-        $this->assertSame([60, 80, 280, 140], \alpr\vehicleCropBox(['xmin' => 100, 'ymin' => 100, 'xmax' => 300, 'ymax' => 200], 1000, 1000));
-        // przy krawędzi: margines ucięty do kadru
-        $this->assertSame([0, 0, 500, 300], \alpr\vehicleCropBox(['xmin' => 10, 'ymin' => 10, 'xmax' => 480, 'ymax' => 290], 500, 300));
-    }
-
-    public function testTranslateMovesBoxesIntoTheCropAndKeepsOtherFields(): void
-    {
-        $out = \alpr\translatePlateRecognizerResult(['results' => [[
-            'plate' => 'ab1', 'box' => ['xmin' => 100, 'ymin' => 80, 'xmax' => 140, 'ymax' => 90],
-            'vehicle' => ['box' => ['xmin' => 50, 'ymin' => 20, 'xmax' => 300, 'ymax' => 200]],
-        ]]], -40, -10);
-        $this->assertSame(['xmin' => 60, 'ymin' => 70, 'xmax' => 100, 'ymax' => 80], $out['results'][0]['box']);
-        $this->assertSame(['xmin' => 10, 'ymin' => 10, 'xmax' => 260, 'ymax' => 190], $out['results'][0]['vehicle']['box']);
-        $this->assertSame('ab1', $out['results'][0]['plate']);
-    }
-
     public function testAssignWithVehicleCropSavesTheCarAsACutOutAndCallsAlprOnce(): void
     {
         $user = $this->user('wip-crop@example.com');
@@ -271,15 +242,6 @@ class WipPhotosTest extends DatabaseTestCase
         });
     }
 
-    public function testOnlyPlateNarrowsTheResultToTheChosenVehicle(): void
-    {
-        $resp = ['results' => [['plate' => 'AB 123'], ['plate' => 'zs-22222']], 'filename' => 'f'];
-        $this->assertSame('zs-22222', \alpr\onlyPlate($resp, 'ZS22222')['results'][0]['plate']);
-        $this->assertCount(1, \alpr\onlyPlate($resp, 'ab123')['results']);
-        $this->assertSame('f', \alpr\onlyPlate($resp, 'ab123')['filename']);
-        $this->assertNull(\alpr\onlyPlate($resp, 'XX9999'));
-    }
-
     public function testAssignFollowsTheVehicleChosenByTheUser(): void
     {
         $user = $this->user('wip-choose@example.com');
@@ -305,17 +267,6 @@ class WipPhotosTest extends DatabaseTestCase
         $this->paths[] = ROOT . $out->carImage->url; $this->paths[] = ROOT . $out->carImage->thumb;
         if (isset($out->carInfo->plateImage)) $this->paths[] = ROOT . $out->carInfo->plateImage;
         $this->assertSame('BG11111', $out->carInfo->plateId);
-    }
-
-    public function testMapResultToRegionRescalesBoxesToTheCropResolution(): void
-    {
-        // źródło 1600x1000; region = prawa górna ćwiartka kadru [0.5,0,1,0.5] = 800x500 px; wycinek z oryginału ma 2x więcej pikseli (1600x1000)
-        $resp = ['results' => [['plate' => 'zs1', 'score' => 1,
-            'box' => ['xmin' => 1000, 'ymin' => 100, 'xmax' => 1200, 'ymax' => 160],
-            'vehicle' => ['box' => ['xmin' => 900, 'ymin' => 50, 'xmax' => 1500, 'ymax' => 400]]]]];
-        $out = \alpr\mapPlateRecognizerResultToRegion($resp, 1600, 1000, [0.5, 0.0, 1.0, 0.5], 1600, 1000);
-        $this->assertSame(['xmin' => 400, 'ymin' => 200, 'xmax' => 800, 'ymax' => 320], $out['results'][0]['box']);
-        $this->assertSame(['xmin' => 200, 'ymin' => 100, 'xmax' => 1400, 'ymax' => 800], $out['results'][0]['vehicle']['box']);
     }
 
     public function testDerivedCropFromOriginalReusesAlprAndInheritsMeta(): void

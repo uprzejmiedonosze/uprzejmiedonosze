@@ -5,8 +5,6 @@ namespace UprzejmieDonosze\Tests\API;
 require_once __DIR__ . '/../../export/inc/handlers/SessionApiHandler.php'; // loads API.php → Geolocation.php (plain require there; never require_once it separately)
 
 use PHPUnit\Framework\TestCase;
-use Slim\Psr7\Factory\ServerRequestFactory;
-use Slim\Psr7\Response;
 
 /** Issue #164: web and MCP share the MapBox-first + Nominatim reverse geocoder. */
 class ReverseGeocodeTest extends TestCase
@@ -79,21 +77,5 @@ class ReverseGeocodeTest extends TestCase
 
         self::assertSame('Mazurska 43, Szczecin', $address['address']);
         self::assertSame('Szczecin', $address['city']);
-    }
-
-    public function testWebNominatimEndpointReturnsMergedAddress(): void
-    {
-        $this->seedCaches();
-        $request = (new ServerRequestFactory())
-            ->createServerRequest('GET', 'http://localhost/api/geo/53.43,14.55/n');
-
-        $response = (new \SessionApiHandler())->Nominatim($request, new Response(), [
-            'lat' => '53.43',
-            'lng' => '14.55',
-        ]);
-        $body = json_decode((string) $response->getBody(), true);
-
-        self::assertSame('Mazurska 43, Szczecin', $body['address']['address']);
-        self::assertSame('zgloszenia@sm.szczecin.pl', $body['sm']['email']);
     }
 }

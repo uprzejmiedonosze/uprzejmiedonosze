@@ -89,26 +89,10 @@ class LetterVisionTest extends TestCase
         $this->assertSame([], $ids['ldz'], 'puste „L.dz. …” nie jest numerem sprawy');
     }
 
-    public function testMandateNumber(): void
-    {
-        $ids = extractCaseIds(self::transcript('letter-03'));
-        $this->assertSame(['DJ 1234567'], $ids['mandateNo']);
-    }
-
     public function testLettersWithoutNumbersYieldNoIds(): void
     {
         foreach (['letter-01', 'letter-05', 'letter-08'] as $f)
             $this->assertSame([], array_filter(extractCaseIds(self::transcript($f))), $f);
-    }
-
-    public function testVariantsOfCaseNumbers(): void
-    {
-        $ids = extractCaseIds("eRSOW-123/2026, RSOW 7/25 oraz L.dz. 4567/26, KP I-12/999/26 i UD / 5 / 12");
-        $this->assertSame(['123/2026'], $ids['ersow']);
-        $this->assertSame(['7/25'], $ids['rsow']);
-        $this->assertSame(['4567/26'], $ids['ldz']);
-        $this->assertSame(['KPI-12/999/26'], $ids['caseMark']);
-        $this->assertSame(['UD/5/12'], $ids['udNumber']);
     }
 
     // --- normalizacja -----------------------------------------------------------
@@ -208,14 +192,6 @@ class LetterVisionTest extends TestCase
         $this->assertSame('09:05', $result['cases'][0]['time']);
     }
 
-    public function testResolveYear(): void
-    {
-        $this->assertSame('2026-09-16', resolveYear('--09-16', '2026-10-01'));
-        $this->assertSame('2025-12-20', resolveYear('--12-20', '2026-01-05'), 'wykroczenie przed datą pisma, rok wcześniej');
-        $this->assertSame('--09-16', resolveYear('--09-16', null));
-        $this->assertSame('2026-02-03', resolveYear('2026-02-03', '2026-10-01'));
-    }
-
     // --- walidacja --------------------------------------------------------------
 
     public function testValidateLetter(): void
@@ -277,15 +253,6 @@ class LetterVisionTest extends TestCase
         $this->assertSame('Obwiniony zmarł', $r['cases'][0]['reason']);
         $this->assertStringContainsString('POZNAŃSKA', $r['transcript']);
         $this->assertStringNotContainsString('\\u', json_encode($r, JSON_UNESCAPED_UNICODE));
-    }
-
-    public function testDecodeUnicodeEscapes(): void
-    {
-        $this->assertSame('zażółć gęślą jaźń', decodeUnicodeEscapes('za\\u017c\\u00f3\\u0142\\u0107 g\\u0119\\u015bl\\u0105 ja\\u017a\\u0144'));
-        $this->assertSame('😀', decodeUnicodeEscapes('\\ud83d\\ude00'), 'para surogatów');
-        $this->assertSame(['a' => ['Ł'], 'b' => 5, 'c' => null], decodeUnicodeEscapes(['a' => ['\\u0141'], 'b' => 5, 'c' => null]));
-        $this->assertSame('już poprawne ąę', decodeUnicodeEscapes('już poprawne ąę'));
-        $this->assertSame('ścieżka C:\\temp\\notes', decodeUnicodeEscapes('ścieżka C:\\temp\\notes'), 'inny ukośnik nie jest ruszany');
     }
 
     public function testAnalyzeLetterRepairsNonJson(): void

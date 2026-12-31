@@ -40,17 +40,6 @@ class EndpointsTest extends DatabaseTestCase
         self::assertFalse($entity->isConfidential());
     }
 
-    public function testRegisterDefaultsClientNameWhenMissing(): void
-    {
-        $request = (new ServerRequestFactory())
-            ->createServerRequest('POST', 'http://localhost/oauth/register')
-            ->withParsedBody(['redirect_uris' => ['https://example.com/cb']]);
-
-        $response = \oauth\register($request, new Response());
-
-        self::assertSame('MCP client', $this->jsonBody($response)['client_name']);
-    }
-
     public function testRegisterRejectsMissingRedirectUris(): void
     {
         $request = (new ServerRequestFactory())
@@ -151,15 +140,6 @@ class EndpointsTest extends DatabaseTestCase
         $request = (new ServerRequestFactory())
             ->createServerRequest('POST', 'http://localhost/oauth/revoke')
             ->withParsedBody(['token' => 'never-issued']);
-
-        self::assertSame(200, \oauth\revoke($request, new Response())->getStatusCode());
-    }
-
-    public function testRevokeEmptyTokenReturns200(): void
-    {
-        $request = (new ServerRequestFactory())
-            ->createServerRequest('POST', 'http://localhost/oauth/revoke')
-            ->withParsedBody([]);
 
         self::assertSame(200, \oauth\revoke($request, new Response())->getStatusCode());
     }

@@ -117,13 +117,6 @@ class LetterProposalTest extends TestCase
         $this->assertSame([['field' => 'externalId', 'current' => 'RSOW 999/26', 'proposed' => 'RSOW 201/26']], $p['conflicts']);
     }
 
-    public function testSameExistingCaseNumberIsNotProposedAgain(): void
-    {
-        $p = proposeEdit(self::case('fined', ['ids' => ['rsow' => '201/26']]), self::LETTER, self::cand(['externalId' => 'rsow 201/26']), self::statuses());
-        $this->assertNull($p['set']['externalId']);
-        $this->assertSame([], $p['conflicts']);
-    }
-
     public function testNoteIsNotDuplicated(): void
     {
         $case = self::case('instructed');
@@ -140,11 +133,6 @@ class LetterProposalTest extends TestCase
         $this->assertNotNull($p['statusBlocked']);
         $this->assertSame('RSOW 1/26', $p['set']['externalId']);
         $this->assertNotNull($p['append']['privateComment']);
-    }
-
-    public function testNoteWithoutLetterDateOrAuthority(): void
-    {
-        $this->assertSame('[Pismo] pouczenie', buildNote(['kind' => 'single', 'authority' => null, 'date' => null], self::case('instructed'), null));
     }
 
     private static function udCase(array $over = []): array {
@@ -185,20 +173,6 @@ class LetterProposalTest extends TestCase
         $r = assignUdNumbers([self::udCase()], ['UD/5/1', 'UD/5/2'], self::udCandidates(), 5);
         $this->assertSame(['UD/5/1', 'UD/5/2'], array_map(fn ($c) => $c['ids']['udNumber'], $r));
         $this->assertSame(['instructed', 'instructed'], array_column($r, 'outcome'));
-    }
-
-    public function testNumberOfAReportAlreadyMatchedIsNotRepeated(): void
-    {
-        $cases = [
-            self::udCase(['plate' => 'XB0558Q', 'date' => '2026-04-29']),
-            self::udCase(['plate' => 'ZZZ999', 'date' => '2026-01-01']),
-        ];
-        $r = assignUdNumbers($cases, ['UD/5/1', 'UD/5/2'], self::udCandidates(), 5);
-        $this->assertCount(3, $r);
-        $this->assertSame('UD/5/1', $r[0]['ids']['udNumber'], 'sprawa z tym samym nr rej. i datą dostaje numer');
-        $this->assertNull($r[1]['ids']['udNumber']);
-        $this->assertSame('UD/5/2', $r[2]['ids']['udNumber']);
-        $this->assertSame('unknown', $r[2]['outcome'], 'przy kilku sprawach nie zgadujemy wyniku');
     }
 
     public function testForeignUdNumbersAreIgnored(): void

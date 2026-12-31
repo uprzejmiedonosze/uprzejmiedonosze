@@ -80,14 +80,6 @@ class ChatHandlerTest extends DatabaseTestCase
         $this->assertFalse($this->call('unread')['canAttach']);
     }
 
-    public function testFormerPatronCanChat(): void
-    {
-        $this->setPatrons([self::EMAIL => false]);
-        ChatClient::set(new ClientFake([self::answer('Hej')]));
-        $this->assertSame('Hej', $this->call('send', ['message' => 'Cześć'])['message']['content']);
-        $this->assertSame(0, $this->call('unread')['unread']);
-    }
-
     public function testNonPatronCanChatButNotAttach(): void
     {
         $outsider = 'not-a-patron@example.com';

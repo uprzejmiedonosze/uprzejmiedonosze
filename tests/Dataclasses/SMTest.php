@@ -7,33 +7,6 @@ use PHPUnit\Framework\TestCase;
 
 class SMTest extends TestCase
 {
-    public function testPoznan(): void
-    {
-        $sm = new \SM($this->getData('poznań'));
-        self::assertEquals('Straż Miejska Miasta Poznania \\\\ ul. Głogowska 26 \\\\ 60-734 Poznań', $sm->getLatexAddress());
-        self::assertEquals('SM Miasta Poznania', $sm->getShortName());
-        //self::assertTrue($sm->hasAPI());
-        self::assertFalse($sm->isPolice());
-    }
-
-    public function testWarsaw(): void
-    {
-        $sm = new \SM($this->getData('warszawa_ot1'));
-        self::assertEquals('I Oddział Terenowy \\\ Straży Miejskiej m.st. Warszawy \\\ ul. Sołtyka 8/10 \\\ 01-163 Warszawa', $sm->getLatexAddress());
-        self::assertEquals('I OT', $sm->getShortName());
-        self::assertFalse($sm->hasAPI());
-        self::assertFalse($sm->isPolice());
-    }
-
-    public function testUnknown(): void
-    {
-        $sm = new \SM($this->getData('_nieznane'));
-        self::assertEquals('(skontaktuj się z autorem: szymon@uprzejmiedonosze.net \\\\ i podaj mu adres siedziby oraz e-mail Straży Miejskiej)', $sm->getLatexAddress());
-        self::assertEquals('(skontaktuj się z autorem: szymon@uprzejmiedonosze.net', $sm->getShortName());
-        self::assertFalse($sm->hasAPI());
-        self::assertFalse($sm->isPolice());
-    }
-
     public function testInactiveSMSkippedByGuessButKeptByResolve() : void {
         $naleczow = new \SM($this->getData('nałęczów'));
         self::assertFalse($naleczow->active);

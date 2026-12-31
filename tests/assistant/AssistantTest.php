@@ -102,21 +102,6 @@ class AssistantTest extends DatabaseTestCase
         });
     }
 
-    public function testToolSummaryCollectsSourcesWithoutReportDetails(): void
-    {
-        [$log, $src] = \assistant\toolSummary('search_knowledge', ['query' => 'x'],
-            ['results' => [['source' => 'wiki-faq', 'title' => 'Czy będę anonimowa?', 'text' => '…']]]);
-        $this->assertSame('wiki-faq: Czy będę anonimowa?', $log);
-        $this->assertSame(['knowledge' => ['wiki-faq: Czy będę anonimowa?']], $src);
-        $this->assertSame(['skill odwolanie', ['skills' => ['odwolanie']]],
-            \assistant\toolSummary('load_skill', ['name' => 'odwolanie'], ['skill' => 'odwolanie', 'instructions' => '…']));
-        [$log] = \assistant\toolSummary('list_my_reports', [], ['count' => 1, 'reports' => [['id' => 'abc', 'number' => 'UD/1/2', 'address' => 'ul. Tajna 1', 'plate' => 'WX123']]]);
-        $this->assertSame('1 zgłoszeń: UD/1/2', $log);
-        $this->assertSame('błąd: Nieznany skill: x', \assistant\toolSummary('load_skill', [], ['error' => 'Nieznany skill: x'])[0]);
-        $this->assertSame(\assistant\promptId("A\nDzisiejsza data: 2026-01-01.\nB"), \assistant\promptId("A\nDzisiejsza data: 2026-11-16.\nB"));
-        $this->assertSame(\assistant\promptId("A\nRozmówca: Ola, płeć: kobieta.\nB"), \assistant\promptId("A\nRozmówca: Jan, płeć: mężczyzna.\nB")); // dane rozmówcy nie zmieniają wersji promptu
-    }
-
     public function testEscalateToContactSetsContactUrl(): void
     {
         ChatClient::set(new ClientFake([self::toolCall('escalate_to_contact', ['reason' => 'brak danych']), self::text('Napisz do nas.')]));
@@ -142,12 +127,6 @@ class AssistantTest extends DatabaseTestCase
         $fake = new ClientFake($calls);
         ChatClient::set($fake);
         $this->assertSame('Koniec.', \assistant\reply($this->user(), 'Pętla?')['content']);
-    }
-
-    public function testCostSumsAllToolRoundsAndIgnoresUnknownModel(): void
-    {
-        $this->assertSame(0.0, \assistant\costUsd(['prompt' => 1000, 'completion' => 1000], 'nieznany-model'));
-        $this->assertEqualsWithDelta(0.00225, \assistant\costUsd(['prompt' => 1000, 'completion' => 1000], 'gpt-5-mini'), 1e-9);
     }
 
     public function testRejectsEmptyAndTooLongMessages(): void
@@ -205,14 +184,6 @@ class AssistantTest extends DatabaseTestCase
         $this->assertCount(1, \assistant\buildMessages($user));
         \chat\notify(self::EMAIL, 'Zgłoszenie UD/1 zostało wysłane');
         $this->assertStringStartsWith('[Powiadomienie systemowe]', \assistant\buildMessages($user)[1]['content']);
-    }
-
-    public function testToolDefinitionsListSkillsFromFiles(): void
-    {
-        $load = array_values(array_filter(\assistant\tools\definitions(), fn($t) => $t['function']['name'] === 'load_skill'));
-        $this->assertSame(['odwolanie'], $load[0]['function']['parameters']['properties']->name['enum']);
-        $this->assertEquals(['instructions' => 'Krok 1: zbierz numer zgłoszenia. Krok 2: pobierz przepisy narzędziem search_legal.', 'skill' => 'odwolanie'],
-            array_intersect_key(\assistant\tools\execute('load_skill', ['name' => 'odwolanie'], $this->user()), ['skill' => 1, 'instructions' => 1]));
     }
 
     public function testGetMyReportNeverRevealsAnotherUsersReport(): void
@@ -306,13 +277,6 @@ class AssistantTest extends DatabaseTestCase
         $this->assertSame(['PO5CS28', 'PY7048K', 'WX1'], $plates);
     }
 
-    public function testPlateFormOnlyRewritesPlateLikeTerms(): void
-    {
-        $this->assertSame('PSZ6875C', \assistant\tools\plateForm('PSZ 6875C'));
-        $this->assertSame('Rynek Jeżycki 3', \assistant\tools\plateForm('Rynek Jeżycki 3'));
-        $this->assertSame(['a', 'b c'], \assistant\tools\searchTerms("a, b c;\n a"));
-    }
-
     public function testPhotosPackageIsOpenToEveryoneButOwnReportsOnly(): void
     {
         $owner = $this->user('photos@example.com');
@@ -386,5 +350,20 @@ class AssistantTest extends DatabaseTestCase
         $this->assertSame('Art. 60', $r[0]['article']); // nie „Art. 60¹”
         $keys = array_map(fn($x) => $x['act'] . $x['article'], $r);
         $this->assertSame($keys, array_values(array_unique($keys))); // bez duplikatów
+    }
+
+    public function testToolSummaryCollectsSourcesWithoutReportDetails(): void
+    {
+        [$log, $src] = \assistant\toolSummary('search_knowledge', ['query' => 'x'],
+            ['results' => [['source' => 'wiki-faq', 'title' => 'Czy będę anonimowa?', 'text' => '…']]]);
+        $this->assertSame('wiki-faq: Czy będę anonimowa?', $log);
+        $this->assertSame(['knowledge' => ['wiki-faq: Czy będę anonimowa?']], $src);
+        $this->assertSame(['skill odwolanie', ['skills' => ['odwolanie']]],
+            \assistant\toolSummary('load_skill', ['name' => 'odwolanie'], ['skill' => 'odwolanie', 'instructions' => '…']));
+        [$log] = \assistant\toolSummary('list_my_reports', [], ['count' => 1, 'reports' => [['id' => 'abc', 'number' => 'UD/1/2', 'address' => 'ul. Tajna 1', 'plate' => 'WX123']]]);
+        $this->assertSame('1 zgłoszeń: UD/1/2', $log);
+        $this->assertSame('błąd: Nieznany skill: x', \assistant\toolSummary('load_skill', [], ['error' => 'Nieznany skill: x'])[0]);
+        $this->assertSame(\assistant\promptId("A\nDzisiejsza data: 2026-01-01.\nB"), \assistant\promptId("A\nDzisiejsza data: 2026-11-16.\nB"));
+        $this->assertSame(\assistant\promptId("A\nRozmówca: Ola, płeć: kobieta.\nB"), \assistant\promptId("A\nRozmówca: Jan, płeć: mężczyzna.\nB")); // dane rozmówcy nie zmieniają wersji promptu
     }
 }

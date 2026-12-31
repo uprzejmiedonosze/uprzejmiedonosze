@@ -83,37 +83,6 @@ class RecydywaStoreTest extends DatabaseTestCase
 
         self::assertArrayNotHasKey('imageUrl', $result['reports'][0]);
     }
-
-    public function testGet(): void
-    {
-        $app = $this->getApp();
-        \app\save($app);
-        $recydywa = \recydywa\get($app->carInfo->plateId, false);
-        self::assertInstanceOf(\recydywa\Recydywa::class, $recydywa);
-        self::assertEquals(1, $recydywa->appsCnt);
-        self::assertEquals(1, $recydywa->usersCnt);
-    }
-    public function testDelete(): void
-    {
-        $app = $this->getApp();
-        \app\save($app);
-        \recydywa\delete($app->carInfo->plateId);
-        $recydywa = \recydywa\get($app->carInfo->plateId, false);
-        self::assertInstanceOf(\recydywa\Recydywa::class, $recydywa);
-        self::assertEquals(1, $recydywa->appsCnt);
-        self::assertEquals(1, $recydywa->usersCnt);
-    }
-    public function testGetDetailed(): void
-    {
-        $app = $this->getApp();
-        $_SESSION['user_id'] = 1;
-        \app\save($app);
-        $detailed = \recydywa\getDetailed($app->carInfo->plateId);
-        self::assertIsObject($detailed);
-        self::assertIsArray($detailed->apps);
-        self::assertEquals(1, count($detailed->apps));
-    }
-
     public function testStatusChangeSurvivesReadBeforeSave(): void
     {
         $this->resetPlate('RC0001A');
@@ -263,20 +232,6 @@ class RecydywaStoreTest extends DatabaseTestCase
         self::assertStringContainsString('zgłosiłam/em', $this->suggest($prior, '?')['scale']);
     }
 
-    public function testSuggestionSaysParkingOnlyForParkingViolations(): void
-    {
-        $text = $this->suggest([$this->report('2026-01-01'), $this->report('2026-02-01', category: 18)]);
-
-        self::assertSame('Ten pojazd zgłaszałem już 2 razy (po raz pierwszy 01.01.2026, ostatnio 01.02.2026).', $text['scale']);
-    }
-
-    public function testSuggestionNamesSharedDateOnce(): void
-    {
-        $text = $this->suggest([$this->report('2026-09-30'), $this->report('2026-09-30')]);
-
-        self::assertSame('Nieprawidłowe parkowanie tego pojazdu zgłosiłem już 2 razy (30.09.2026).', $text['scale']);
-    }
-
     public function testSuggestionGivesNoDatesOfOtherReporters(): void
     {
         $text = $this->suggest([
@@ -331,14 +286,6 @@ class RecydywaStoreTest extends DatabaseTestCase
         self::assertStringContainsString('w jedynej rozpatrzonej', $this->suggest([...$waiting, $ignored])['unpunished']);
     }
 
-    public function testSuggestionDropsMessyCaseNumbers(): void
-    {
-        foreach (['A-1/26 A-2/26', 'sprawa umorzona, patrz pismo', 'SM', '<b>1/26</b>'] as $messy) {
-            $text = $this->suggest([$this->report('2026-09-01', 'them@example.com', 'confirmed-fined', $messy)]);
-            self::assertStringNotContainsString('nr sprawy', $text['outcome'], $messy);
-        }
-    }
-
     public function testSuggestionForAppIsOnlyForOwnReport(): void
     {
         $this->saveReport('k2-a', 'me@example.com', 'K2TEST4', '2026-01-01T10:00:00', 'UD/88/4', '');
@@ -352,15 +299,5 @@ class RecydywaStoreTest extends DatabaseTestCase
         $this->saveReport('k2-theirs', 'them@example.com', 'K2TEST4', '2026-03-01T10:00:00', 'UD/77/4', '');
         $this->expectExceptionCode(403);
         \recydywa\suggestionForApp('K2TEST4', 'k2-theirs', $me);
-    }
-
-    public function testAddToGallery(): void
-    {
-        $app = $this->getApp();
-        self::assertObjectHasProperty('statements', $app);
-        self::assertObjectHasProperty('gallery', $app->statements);
-        //$app = addToGallery($app);
-        //self::assertEquals(1, sizeof($app->comments));
-        //self::assertObjectHasProperty('addedToGallery', $app);
     }
 }

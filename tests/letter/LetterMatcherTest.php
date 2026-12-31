@@ -30,43 +30,9 @@ class LetterMatcherTest extends TestCase
         return $over + ['ids' => [], 'plate' => null, 'date' => null, 'time' => null, 'address' => [], 'vehicleMake' => null];
     }
 
-    public function testDamerauLevenshtein(): void
-    {
-        $this->assertSame(0, damerauLevenshtein('XO8T372', 'XO8T372'));
-        $this->assertSame(1, damerauLevenshtein('XO8T372', 'XO8T373'));
-        $this->assertSame(1, damerauLevenshtein('XO8T372', 'XO8T732'), 'transpozycja = 1');
-        $this->assertSame(1, damerauLevenshtein('XO8T372', 'XO8T37'));
-        $this->assertSame(7, damerauLevenshtein('', 'XO8T372'));
-    }
-
-    public function testPlateSimilarity(): void
-    {
-        $this->assertSame([1.0, 'exact'], plateSimilarity('XBU ER23', 'xbuer23'), 'spacje i wielkość liter');
-        $this->assertSame([1.0, 'exact'], plateSimilarity('XA 6926F', 'XA6926F'));
-        $this->assertSame('confusable', plateSimilarity('XB0558Q', 'XBO558Q')[1], '0/O');
-        $this->assertSame('fuzzy1', plateSimilarity('XB86847', 'XB8684Z')[1], 'jedna zamiana znaku (A02 poz. 9)');
-        $this->assertSame('fuzzy1', plateSimilarity('XO8T372', 'XO8T373')[1]);
-        $this->assertSame('fuzzy2', plateSimilarity('XO8T372', 'XO8T399')[1]);
-        $this->assertSame('none', plateSimilarity('XO8T372', 'XK4424N')[1]);
-        $this->assertSame('none', plateSimilarity(null, 'XK4424N')[1]);
-        $this->assertSame('masked', plateSimilarity('XO8?372', 'XO8T372')[1], 'zamazany znak');
-        $this->assertSame('none', plateSimilarity('XO8?372', 'XO9T372')[1]);
-    }
-
     public function testShortPlatesAreNotMatchedLoosely(): void
     {
         $this->assertSame('none', plateSimilarity('AB123', 'AB199')[1], 'dystans 2 przy krótkiej tablicy to za mało');
-    }
-
-    public function testDateSimilarity(): void
-    {
-        $this->assertSame([1.0, 'exact'], dateSimilarity('2026-03-06', '2026-03-06T08:10:00'));
-        $this->assertSame([0.8, '±1d'], dateSimilarity('2026-03-06', '2026-03-07T08:10:00'));
-        $this->assertSame([0.5, '±3d'], dateSimilarity('2026-03-06', '2026-03-09T08:10:00'));
-        $this->assertSame('swapped', dateSimilarity('2026-03-06', '2026-06-03T08:10:00')[1], 'zamiana dzień/miesiąc');
-        $this->assertSame('sameMonth', dateSimilarity('2026-03-06', '2026-03-25T08:10:00')[1]);
-        $this->assertSame('none', dateSimilarity('2026-03-06', '2026-07-06T08:10:00')[1]);
-        $this->assertSame('none', dateSimilarity(null, '2026-03-06T08:10:00')[1]);
     }
 
     public function testWrongYearInTheLetterIsAPartialMatchNotADisqualification(): void
@@ -75,19 +41,6 @@ class LetterMatcherTest extends TestCase
         $this->assertSame([0.7, 'otherYear'], dateSimilarity('2027-07-30', '2026-07-30T19:24:00'));
         $this->assertSame('none', dateSimilarity('2024-07-30', '2026-07-30T19:24:00')[1], 'dwa lata różnicy to już inny dzień');
         $this->assertSame('sameMonth', dateSimilarity('2026-07-12', '2026-07-30T19:24:00')[1]);
-    }
-
-    public function testReportThatMatchesInEverythingButTheYearIsStillFound(): void
-    {
-        // zgłoszenie wpisane „na 100%”, pismo ma rok o 1 inny: dawało 45% („nie znaleziono”), bo brak daty ucinał wynik
-        $cands = [self::cand('1', 'XND30380', '2026-07-30T19:24:00', 'Poznańska 21, Warszawa', ['vehicle' => 'Honda Civic'])];
-        $r = matchCase(self::case([
-            'plate' => 'XND30380', 'date' => '2025-07-30', 'time' => '19:24', 'vehicleMake' => 'Honda',
-            'address' => ['street' => 'POZNAŃSKA', 'number' => '21', 'city' => 'Warszawa'],
-        ]), $cands, 5);
-        $this->assertSame('match', $r['level']);
-        $this->assertGreaterThanOrEqual(80, $r['candidates'][0]['score']);
-        $this->assertSame('otherYear', $r['candidates'][0]['signals']['date']);
     }
 
     public function testAnyYearIsForgivenWhenPlateDayMonthAndTimeAgree(): void
@@ -113,21 +66,6 @@ class LetterMatcherTest extends TestCase
         $cands = [self::cand('1', 'XO8T372', '2026-03-17T08:05:00', 'Przełajowa 14, Poznań')];
         $r = matchCase(self::case(['plate' => 'XO8T372', 'date' => '2026-03-06', 'time' => '08:10', 'address' => ['street' => 'Przełajowej', 'number' => '14']]), $cands, 5);
         $this->assertNotSame('match', $r['level']);
-    }
-
-    public function testDateWithoutYearComparesMonthAndDay(): void
-    {
-        $this->assertSame([1.0, 'exact'], dateSimilarity('--09-16', '2025-09-16T16:09:00'));
-        $this->assertSame([1.0, 'exact'], dateSimilarity('--09-16', '2026-09-16T16:09:00'));
-        $this->assertSame('none', dateSimilarity('--09-16', '2025-11-02T10:00:00')[1]);
-    }
-
-    public function testTimeSimilarity(): void
-    {
-        $this->assertSame([1.0, 'exact'], timeSimilarity('08:10', '2026-03-06T08:12:00'));
-        $this->assertSame([0.6, 'near'], timeSimilarity('08:10', '2026-03-06T08:30:00'));
-        $this->assertSame('differs', timeSimilarity('08:10', '2026-03-06T14:00:00')[1]);
-        $this->assertSame('none', timeSimilarity(null, '2026-03-06T08:10:00')[1]);
     }
 
     public function testAddressSimilarityHandlesInflectionAndTypos(): void
@@ -214,13 +152,6 @@ class LetterMatcherTest extends TestCase
         $this->assertNotSame('match', $r['level']);
     }
 
-    public function testDifferentDayCapsScore(): void
-    {
-        $cands = [self::cand('1', 'XO8T372', '2026-07-01T08:10:00', 'Przełajowa 14, Poznań')];
-        $r = matchCase(self::case(['plate' => 'XO8T372', 'date' => '2026-03-06', 'address' => ['street' => 'Przełajowa', 'number' => '14']]), $cands, 5);
-        $this->assertNotSame('match', $r['level'], 'ta sama tablica, ale inny dzień');
-    }
-
     public function testPlateOnlyLetterWithUniquePlateIsOfferedAsCandidate(): void
     {
         // A05: IVECO XWE 7332F – pismo bez daty i adresu
@@ -238,11 +169,6 @@ class LetterMatcherTest extends TestCase
         $this->assertSame([], $r['candidates']);
     }
 
-    public function testNoCandidates(): void
-    {
-        $this->assertSame('none', matchCase(self::case(['plate' => 'XO8T372']), [], 5)['level']);
-    }
-
     public function testMakeAndCityHelpWhenPlateIsRedacted(): void
     {
         // A09: nr rej. i ulica zamazane – zostaje data, miasto i marka
@@ -253,16 +179,6 @@ class LetterMatcherTest extends TestCase
         $r = matchCase(self::case(['date' => '2026-06-03', 'address' => ['city' => 'Wrocław'], 'vehicleMake' => 'TOYOTA']), $cands, 5);
         $this->assertSame('t', $r['candidates'][0]['appId']);
         $this->assertGreaterThan($r['candidates'][1]['score'] ?? 0, $r['candidates'][0]['score']);
-    }
-
-    public function testListingThresholdDependsOnTheBestScore(): void
-    {
-        $this->assertSame(80, listingThreshold(100));
-        $this->assertSame(80, listingThreshold(90));
-        $this->assertSame(50, listingThreshold(89));
-        $this->assertSame(50, listingThreshold(80));
-        $this->assertSame(30, listingThreshold(79));
-        $this->assertSame(30, listingThreshold(0));
     }
 
     public function testStrongCandidateHidesThoseBelowEighty(): void

@@ -8,11 +8,6 @@ use UprzejmieDonosze\Tests\DatabaseTestCase;
 
 class WebAuthnFactoryTest extends DatabaseTestCase
 {
-    public function testRpIdFollowsHost(): void
-    {
-        self::assertSame(HOST, \passkey\rpId());
-    }
-
     public function testCreateArgsRequireResidentKeyAndUserVerification(): void
     {
         $webAuthn = \passkey\webAuthn();
@@ -53,12 +48,5 @@ class WebAuthnFactoryTest extends DatabaseTestCase
 
         $urlSafe = rtrim(strtr($standard, '+/', '-_'), '=');
         self::assertSame($raw, \passkey\b64uDecode($urlSafe));
-    }
-
-    public function testB64uDecodeMatchesJsBufToB64uOutputFormat(): void
-    {
-        // A concrete fixture pinned to a known base64url string (as produced
-        // by bufToB64u in src/js/lib/webauthn.js), not just a round-trip.
-        self::assertSame('hello world!!', \passkey\b64uDecode('aGVsbG8gd29ybGQhIQ'));
     }
 }

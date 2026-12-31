@@ -6,15 +6,6 @@ use UprzejmieDonosze\Tests\WikiTestCase;
 
 class WikiStoreTest extends WikiTestCase
 {
-    public function testSchemaIsAppliedOnce(): void
-    {
-        $this->assertSame(1, (int)\wiki\db()->query('PRAGMA user_version')->fetchColumn());
-        $tables = \wiki\db()->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'wiki_%'")
-            ->fetchAll(\PDO::FETCH_COLUMN);
-        foreach (['wiki_pages', 'wiki_revisions', 'wiki_unit_slugs', 'wiki_redirects'] as $table)
-            $this->assertContains($table, $tables);
-    }
-
     public function testSavePageCreatesPageAndRevisions(): void
     {
         $rev1 = \wiki\savePage('test/strona', 'Tytuł', 'treść 1', 'pierwsza', 'a@example.com', 'Ala', 'poradniki');

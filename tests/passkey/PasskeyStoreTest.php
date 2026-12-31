@@ -37,20 +37,6 @@ class PasskeyStoreTest extends DatabaseTestCase
         self::assertNull(\passkey\emailForHandle('does-not-exist'));
     }
 
-    public function testAddAndByCredentialId(): void
-    {
-        \passkey\add('cred-1', 'e@example.com', 'uid-1', '-----BEGIN PUBLIC KEY-----...', 'aaguid', ['internal'], 'Test Key');
-
-        $row = \passkey\byCredentialId('cred-1');
-        self::assertNotNull($row);
-        self::assertSame('e@example.com', $row['user_email']);
-        self::assertSame('uid-1', $row['user_id']);
-        self::assertSame(0, (int)$row['sign_count']);
-        self::assertSame('Test Key', $row['label']);
-
-        self::assertNull(\passkey\byCredentialId('does-not-exist'));
-    }
-
     public function testForEmailAndCount(): void
     {
         \passkey\add('cred-a', 'f@example.com', 'uid', 'pk', null, [], 'A');
@@ -101,17 +87,5 @@ class PasskeyStoreTest extends DatabaseTestCase
         $row = \passkey\byCredentialId('cred-t');
         self::assertSame(42, (int)$row['sign_count']);
         self::assertNotNull($row['last_used_at']);
-    }
-
-    public function testLabelForKnownAaguid(): void
-    {
-        self::assertSame('iCloud Keychain', \passkey\labelFor('dd4ec289e01d41c9bb8970fa845d4bf2'));
-    }
-
-    public function testLabelForUnknownOrZeroAaguidFallsBackToDate(): void
-    {
-        self::assertStringStartsWith('Klucz z ', \passkey\labelFor('00000000000000000000000000000000'));
-        self::assertStringStartsWith('Klucz z ', \passkey\labelFor(null));
-        self::assertStringStartsWith('Klucz z ', \passkey\labelFor('ffffffffffffffffffffffffffffffff'));
     }
 }

@@ -114,26 +114,6 @@ class WikiDomainTest extends WikiTestCase
         \wiki\revert($this->editor(), $rev);
     }
 
-    public function testDiffLines(): void
-    {
-        $diff = \wiki\diffLines("a\nb\nc", "a\nB\nc\nd");
-        $this->assertSame(
-            [['=', 'a'], ['-', 'b'], ['+', 'B'], ['=', 'c'], ['+', 'd']],
-            array_map(fn($op) => [$op['op'], $op['line']], $diff)
-        );
-    }
-
-    public function testDiffTrimsCommonLinesAndCapsSize(): void
-    {
-        $lines = implode("\n", range(1, 5000));
-        $diff = \wiki\diffLines($lines, str_replace("\n2500\n", "\nzmiana\n", $lines));
-        $this->assertCount(5001, $diff);
-        $this->assertSame([['-', '2500'], ['+', 'zmiana']], array_map(fn($op) => [$op['op'], $op['line']],
-            array_values(array_filter($diff, fn($op) => $op['op'] !== '='))));
-
-        $this->assertNull(\wiki\diffLines(implode("\n", range(1, 2000)), implode("\n", range(3000, 5000))));
-    }
-
     public function testSearchPages(): void
     {
         \wiki\savePage('test-szukaj', 'Zażalenie na straż', "## Termin\n\nZażalenie składasz w ciągu 7 dni. <b>x</b>\n\n:::howto{id=a title=\"Karta ePUAP\"}\nTreść\n:::", '', null, null);

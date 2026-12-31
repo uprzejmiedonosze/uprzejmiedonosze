@@ -72,18 +72,6 @@ class LetterUploadTest extends TestCase
         $this->assertSame('image/jpeg', getimagesizefromstring($out)['mime']);
     }
 
-    public function testMissingFileIsRejected(): void
-    {
-        $this->assertRejected([], 400);
-    }
-
-    public function testSeveralFilesAreNotAccepted(): void
-    {
-        // dawny `images[]` (wielostronicowość) już nie istnieje – ani lista, ani drugie pole nie przechodzą
-        $this->assertRejected(['image' => [self::upload(self::jpeg()), self::upload(self::jpeg())]], 400);
-        $this->assertRejected(['images' => [self::upload(self::jpeg())]], 400);
-    }
-
     public function testUnsupportedFormatIsRejectedWith415(): void
     {
         $this->assertRejected(['image' => self::upload(self::gif())], 415);

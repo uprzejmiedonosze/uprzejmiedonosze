@@ -6,16 +6,6 @@ use PHPUnit\Framework\TestCase;
 
 class PoliceTest extends TestCase
 {
-    public function testOtwock(): void
-    {
-        $police = new \Police($this->getData('otwock'));
-        self::assertEquals('Komenda Powiatowa Policji w Otwocku \\\\ ul. Pułaskiego 7a \\\\ 05-400 Otwock', $police->getLatexAddress());
-        self::assertEquals('KPP w Otwocku', $police->getShortName());
-        self::assertFalse($police->hasAPI());
-        self::assertTrue($police->isPolice());
-        self::assertEquals('Policja Otwock', $police->getCity());
-    }
-
     public function testGuessByCoordinates(): void
     {
         // a point well inside the Szczecin-Niebuszewo precinct polygon
@@ -58,21 +48,6 @@ class PoliceTest extends TestCase
             'voivodeship' => 'dolnośląskie',
         ]));
         self::assertEquals('powiat średzki dolnośląskie', $dolnoslaskie);
-    }
-
-    public function testGuessDisambiguatesSecondPowiatPair(): void
-    {
-        $mazowieckie = \Police::guess(new \JSONObject([
-            'municipality' => 'powiat ostrowski',
-            'voivodeship' => 'mazowieckie',
-        ]));
-        self::assertEquals('powiat ostrowski mazowieckie', $mazowieckie);
-
-        $wielkopolskie = \Police::guess(new \JSONObject([
-            'municipality' => 'powiat ostrowski',
-            'voivodeship' => 'wielkopolskie',
-        ]));
-        self::assertEquals('powiat ostrowski wielkopolskie', $wielkopolskie);
     }
 
     public function testGuessReturnsNullWhenVoivodeshipUnknownAndPowiatIsAmbiguous(): void

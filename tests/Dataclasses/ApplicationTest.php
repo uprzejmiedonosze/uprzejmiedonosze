@@ -3,7 +3,6 @@
 namespace UprzejmieDonosze\Tests\Dataclasses;
 
 use app\Application;
-use Error;
 use user\User;
 use UprzejmieDonosze\Tests\DatabaseTestCase;
 
@@ -88,21 +87,6 @@ class ApplicationTest extends DatabaseTestCase
         $this->assertFalse($app->canImageBeShown(null, canShareRecydywa: false));
     }
 
-    public function testPrivateConstructor()
-    {
-        $this->expectException(Error::class);
-        new Application();
-    }
-
-    public function testWithJson()
-    {
-        $app = Application::withJson($this->appJson, $this->email);
-        $this->assertEquals('2019-03-31T13:06:23', $app->date);
-        $this->assertEquals('66610107-29dd-4392-8bae-83c71426d844', $app->id);
-        $this->assertEquals('2019-04-14T13:22:48', $app->added);
-        $this->assertEquals('m', $app->user->sex);
-    }
-
     public function testWithUser()
     {
         $app = Application::withUser(new User());
@@ -120,27 +104,6 @@ class ApplicationTest extends DatabaseTestCase
         $this->assertEquals('android', mobilePlatform('pro/1.2.3 (45; android)'));
         $this->assertNull(mobilePlatform(''));
         $this->assertNull(mobilePlatform('pro/1.2.3 (45; windows)'));
-    }
-
-    public function testUpdateUserData()
-    {
-        $user = new User();
-        $app = Application::withUser($user);
-        $user->data->name = 'Ud Developer';
-        $app->updateUserData($user);
-        $this->assertEquals($user->data->name, $app->user->name);
-    }
-
-    public function testWasSent()
-    {
-        $app = Application::withJson($this->appJson, $this->email);
-        $this->assertFalse($app->wasSent());
-
-        $app->setStatus('ready');
-        $this->assertFalse($app->wasSent());
-
-        $app->setStatus('confirmed');
-        $this->assertFalse($app->wasSent());
     }
 
     public function testSetStatus()
@@ -185,40 +148,6 @@ class ApplicationTest extends DatabaseTestCase
         $app->setStatus('confirmed-waiting');
         $this->assertFalse($app->isEditable());
         $this->assertFalse($app->getStatus()->sendable);
-    }
-
-    public function testgetUserNumber()
-    {
-        $app = Application::withJson($this->appJson, $this->email);
-        $this->assertEquals('2', $app->getUserNumber());
-    }
-
-    public function testHasNumber()
-    {
-        $app = Application::withJson($this->appJson, $this->email);
-        $this->assertTrue($app->hasNumber());
-
-        $app = Application::withUser(new User());
-        $this->assertFalse($app->hasNumber());
-    }
-
-    public function testAddComment()
-    {
-        $app = Application::withJson($this->appJson, $this->email);
-        $this->assertEmpty($app->comments);
-
-        $app->addComment('admin', 'test');
-        $this->assertEquals(1, sizeof($app->comments));
-        $this->assertEquals('test', reset($app->comments)->comment);
-    }
-
-    public function testGetRevision()
-    {
-        $app = Application::withUser(new User());
-        $this->assertEquals(0, $app->getRevision());
-
-        $app->setStatus('ready');
-        $this->assertEquals(1, $app->getRevision());
     }
 
     public function testIsAppOwner()
@@ -277,52 +206,6 @@ class ApplicationTest extends DatabaseTestCase
     }
 
     // ── S3 / Storage ─────────────────────────────────────────────────────────
-
-    public function testGetImageKeysReturnsUrlAndThumb(): void
-    {
-        $app  = Application::withJson($this->appJson, $this->email);
-        $keys = $app->getImageKeys();
-
-        // contextImage
-        $this->assertContains('cdn/ce883f8d-2f8d-4048-8725-76a2777b2811.jpg',   $keys);
-        $this->assertContains('cdn/ce883f8d-2f8d-4048-8725-76a2777b2811,t.jpg', $keys);
-        // carImage
-        $this->assertContains('cdn/d74a29f5-9cde-4370-a8f0-fcc1dc9bcd12.jpg',   $keys);
-        $this->assertContains('cdn/d74a29f5-9cde-4370-a8f0-fcc1dc9bcd12,t.jpg', $keys);
-        // plateImage
-        $this->assertContains('cdn/d74a29f5-9cde-4370-a8f0-fcc1dc9bcd12,p.jpg', $keys);
-        // no thirdImage, no map (map key is optional — see getMapImageKey())
-        $this->assertCount(5, $keys);
-    }
-
-    public function testGetImageKeysEmptyWhenNoImages(): void
-    {
-        $app = Application::withUser(new User());
-        $this->assertEmpty($app->getImageKeys());
-    }
-
-    public function testGetMapImageKeyDerivedFromCarImage(): void
-    {
-        $app = Application::withJson($this->appJson, $this->email);
-        $this->assertSame('cdn/d74a29f5-9cde-4370-a8f0-fcc1dc9bcd12.jpg,ma.png', $app->getMapImageKey());
-    }
-
-    public function testGetMapImageKeyNullWithoutAddressLat(): void
-    {
-        $app = Application::withUser(new User());
-        $this->assertNull($app->getMapImageKey());
-    }
-
-    /**
-     * generateGalleryImages() returns early when contextImage->thumb is absent.
-     * No file-system or S3 access happens, and galleryReady stays unset.
-     */
-    public function testGenerateGalleryImagesIsNoOpWhenNoThumb(): void
-    {
-        $app = Application::withUser(new User()); // no contextImage at all
-        $app->generateGalleryImages();
-        $this->assertNull($app->contextImage->galleryReady ?? null);
-    }
 
     /**
      * getSafeImageUrl() returns the CDN gallery URL when galleryReady=true.

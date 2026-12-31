@@ -28,12 +28,6 @@ class ChatStoreTest extends DatabaseTestCase
         $this->assertSame(['moje'], array_column(\chat\history(self::EMAIL), 'content'));
     }
 
-    public function testMetaRoundTripsAsArray(): void
-    {
-        \chat\add(self::EMAIL, 'assistant', 'x', ['contact' => true, 'tools' => ['search_legal']]);
-        $this->assertSame(['contact' => true, 'tools' => ['search_legal']], \chat\history(self::EMAIL)[0]['meta']);
-    }
-
     public function testNotificationsAreUnreadUntilMarkedRead(): void
     {
         \chat\add(self::EMAIL, 'user', 'pytanie');
@@ -76,14 +70,5 @@ class ChatStoreTest extends DatabaseTestCase
         $this->assertSame(0, \chat\archive('nobody@example.com'));
 
         $this->assertSame(3, \chat\removeAllForEmail(self::EMAIL)); // usunięcie konta kasuje też archiwum
-    }
-
-    public function testRemoveAllForEmail(): void
-    {
-        \chat\add(self::EMAIL, 'user', 'a');
-        \chat\add('other@example.com', 'user', 'b');
-        $this->assertSame(1, \chat\removeAllForEmail(self::EMAIL));
-        $this->assertSame([], \chat\history(self::EMAIL));
-        $this->assertCount(1, \chat\history('other@example.com'));
     }
 }

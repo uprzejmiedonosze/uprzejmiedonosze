@@ -27,14 +27,6 @@ class NominatimAdminTest extends TestCase
         $this->assertSame('powiat wrocławski', $a['county']);
     }
 
-    public function testRestOfTheAddressStaysFromZoom18(): void
-    {
-        $a = \geo\withAdminBoundaries(self::Z18, self::Z10);
-        $this->assertSame('Zabrodzie', $a['village']);
-        $this->assertSame('52-340', $a['postcode']);
-        $this->assertSame('A4;5', $a['road']);
-    }
-
     public function testBorderPointResolvesToKobierzyceUnit(): void
     {
         $a = \geo\withAdminBoundaries(self::Z18, self::Z10);

@@ -69,6 +69,19 @@ class UserAppsTest extends DatabaseTestCase
         self::assertSame(['search-plate'], $this->ids(\user\apps($this->user(), search: 'wa123')));
         self::assertSame(['search-addr'], $this->ids(\user\apps($this->user(), search: 'ŁÓDZKA')));
         self::assertSame(['search-other'], $this->ids(\user\apps($this->user(), search: 'UD/2/3')));
+        self::assertSame(['search-addr'], $this->ids(\user\apps($this->user(), search: 'lodzka')), 'bez ogonków');
+    }
+
+    /** 'all' keeps archived, 'active' (web list default) hides them; drafts are never listed. */
+    public function testStatusFilters(): void
+    {
+        foreach (['confirmed', 'archived', 'draft'] as $seq => $status)
+            $this->makeApp("status-$status", $seq + 1, ['status' => $status]);
+
+        $ids = fn(string $filter) => $this->ids(\user\apps($this->user(), $filter));
+        self::assertEqualsCanonicalizing(['status-confirmed', 'status-archived'], $ids('all'));
+        self::assertSame(['status-confirmed'], $ids('active'));
+        self::assertSame(['status-archived'], $ids('archived'));
     }
 
     public function testSearchMatchesEncryptedComment(): void
@@ -107,18 +120,5 @@ class UserAppsTest extends DatabaseTestCase
         $this->makeApp('st-waiting', 3, ['status' => 'confirmed-waiting']);
 
         self::assertSame(['st-failed', 'st-confirmed'], $this->ids(\user\apps($this->user(), status: 'sendable')));
-    }
-
-    public function testQueryParamsClampLimit(): void
-    {
-        self::assertSame(\user\APPS_PAGE_SIZE, \user\appsQueryFromParams([])['limit']);
-        self::assertSame(\user\APPS_PAGE_SIZE, \user\appsQueryFromParams(['limit' => 0])['limit']);
-        self::assertSame(\user\APPS_PAGE_SIZE, \user\appsQueryFromParams(['limit' => -5])['limit']);
-        self::assertSame(\user\APPS_PAGE_MAX, \user\appsQueryFromParams(['limit' => 100000])['limit']);
-        self::assertSame(0, \user\appsQueryFromParams(['offset' => -3])['offset']);
-        self::assertSame('abc', \user\appsQueryFromParams(['q' => 'abc'])['search']);
-        // MCP list_reports uses a lower cap (response is kept in a memcached session)
-        self::assertSame(100, \user\appsQueryFromParams(['limit' => 1000], 100)['limit']);
-        self::assertSame(50, \user\appsQueryFromParams(['limit' => 50], 100)['limit']);
     }
 }

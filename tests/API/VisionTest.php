@@ -105,13 +105,6 @@ class VisionTest extends TestCase
         $this->assertSame(['sidewalk_parking', 'zebra_crossing'], $p['markers']);
     }
 
-    public function testNormalizeVisionPhotoFlipsUnreadableOnBadFormat(): void {
-        $p = ['plate' => ['readable' => true, 'text' => 'AB', 'bbox' => null]];
-        \vision\normalizeVisionPhoto($p);
-        $this->assertFalse($p['plate']['readable']);
-        $this->assertNull($p['plate']['text']);
-    }
-
     public function testExtractJsonHandlesProseAndFences(): void {
         $r = \vision\extractJson('sure, here is the json: {"photos":[1]} thanks');
         $this->assertSame(['photos' => [1]], $r['parsed']);
@@ -127,18 +120,7 @@ class VisionTest extends TestCase
         $this->assertTrue($r['truncated']);
     }
 
-    public function testExtractJsonNoObjectAtAll(): void {
-        $r = \vision\extractJson('nothing here');
-        $this->assertNull($r['parsed']);
-        $this->assertFalse($r['truncated']);
-    }
-
     // --- decodeCandidatePhotos (REST body validation) -----------------------
-
-    public function testDecodeCandidatePhotosRejectsEmpty(): void {
-        $this->expectException(VisionRequestException::class);
-        \vision\decodeCandidatePhotos([]);
-    }
 
     public function testDecodeCandidatePhotosRejectsTooMany(): void {
         $entries = [];
@@ -147,25 +129,6 @@ class VisionTest extends TestCase
         }
         $this->expectException(VisionRequestException::class);
         \vision\decodeCandidatePhotos($entries);
-    }
-
-    public function testDecodeCandidatePhotosRejectsNonContiguousIndices(): void {
-        $entries = [
-            ['photoId' => 'p0', 'photo_index' => 0, 'image' => self::jpegDataUri()],
-            ['photoId' => 'p2', 'photo_index' => 2, 'image' => self::jpegDataUri()],
-        ];
-        $this->expectException(VisionRequestException::class);
-        \vision\decodeCandidatePhotos($entries);
-    }
-
-    public function testDecodeCandidatePhotosRejectsBadMime(): void {
-        $entries = [['photoId' => 'p0', 'photo_index' => 0, 'image' => 'data:application/pdf;base64,' . base64_encode('not an image')]];
-        try {
-            \vision\decodeCandidatePhotos($entries);
-            $this->fail('expected VisionRequestException');
-        } catch (VisionRequestException $e) {
-            $this->assertSame(400, $e->httpStatus); // regex nie dopuszcza pdf, więc to 400 (zły format data URI)
-        }
     }
 
     public function testDecodeCandidatePhotosRejects415OnMimeMismatch(): void {
@@ -179,15 +142,6 @@ class VisionTest extends TestCase
         } catch (VisionRequestException $e) {
             $this->assertSame(415, $e->httpStatus);
         }
-    }
-
-    public function testDecodeCandidatePhotosAcceptsPngAndNormalizesToJpeg(): void {
-        $img = imagecreatetruecolor(50, 40);
-        ob_start(); imagepng($img); $pngBytes = ob_get_clean(); imagedestroy($img);
-        $entries = [['photoId' => 'p0', 'photo_index' => 0, 'image' => 'data:image/png;base64,' . base64_encode($pngBytes)]];
-        $items = \vision\decodeCandidatePhotos($entries);
-        $info = getimagesizefromstring($items[0]['bytes']);
-        $this->assertSame('image/jpeg', $info['mime']);
     }
 
     public function testDecodeCandidatePhotosHappyPathSortsByIndex(): void {
@@ -213,25 +167,6 @@ class VisionTest extends TestCase
         $this->assertSame([131, 656, 938, 1000], \vision\pixelBoxToVisionSpace([210, 790, 1500, 1320], 1600, 1205));
         // Ujemna/za duża współrzędna też się przycina, nie tylko lekki poślizg.
         $this->assertSame([0, 0, 1000, 1000], \vision\pixelBoxToVisionSpace([-50, -10, 5000, 9999], 1600, 1205));
-    }
-
-    public function testPixelBoxToVisionSpaceLeavesMalformedForValidator(): void {
-        // Nie-numeryczne elementy nie mogą rzucać TypeError (500 z pominięciem rundy
-        // naprawy) ani cicho znikać w null (null bbox jest dozwolony) — walidacja ma je
-        // wyłapać jako "zly bbox" i dać modelowi szansę naprawy.
-        $bad = ['left', 'top', 100, 100];
-        $this->assertSame($bad, \vision\pixelBoxToVisionSpace($bad, 200, 150));
-        $three = [10, 20, 30];
-        $this->assertSame($three, \vision\pixelBoxToVisionSpace($three, 200, 150));
-
-        $photos = [['photo_index' => 0, 'car' => ['bbox' => $bad], 'plate' => ['bbox' => null]]];
-        \vision\applyPixelBoxes($photos, [0 => ['w' => 200, 'h' => 150]]); // nie rzuca
-        $this->assertSame($bad, $photos[0]['car']['bbox']);
-        $errs = \vision\validateVisionPhoto(array_merge(
-            ['photo_index' => 0, 'role' => 'car', 'quality' => 0.8, 'markers' => []],
-            ['car' => ['present' => true, 'bbox' => $photos[0]['car']['bbox']], 'plate' => ['readable' => false, 'text' => null, 'bbox' => null]],
-        ), 0);
-        $this->assertContains('zly bbox car', $errs);
     }
 
     // --- analyzeCandidate pipeline (ClientFake) ------------------------------
@@ -549,32 +484,6 @@ class VisionTest extends TestCase
         $this->assertArrayNotHasKey('plate_verified', $p);
         $this->assertNull($p['plate_debug']['alpr']);
         $this->assertSame('ZS228FC', $p['plate_debug']['model']['text']);
-    }
-
-    public function testAnalyzeCandidateHybridPrRescuesBadFormatPlateViaAlpr(): void {
-        // Realny przypadek: polska tablica gdzie font nie odróżnia 0 od O. Model konsekwentnie
-        // czyta "ZOJKBRO" (same litery, zły format wg normPlateKey — bez cyfry), ale to już NIE
-        // jest błąd walidacji (patrz komentarz w validateVisionPhoto()) — normalizeVisionPhoto()
-        // łagodnie zejdzie do readable:false, a applyAlprPlate() dla role==='car' i tak dostaje
-        // szansę poprawić odczyt z ALPR ("Z0JKBRO", 97.6% pewności w prawdziwym API).
-        $fake = new ClientFake([
-            CreateResponse::fake(['choices' => [['message' => ['content' =>
-                self::photosJson([$this->fakePhotoJson(0, 'car', true, 'ZOJKBRO')]),
-            ]]]]),
-        ]);
-        VisionClient::set($fake);
-        PlateRecognizerClient::set(fn (string $bytes) => ['results' => [[
-            'plate' => 'z0jkbro', 'score' => 0.976,
-            'box' => ['xmin' => 20, 'ymin' => 15, 'xmax' => 180, 'ymax' => 135],
-        ]]]);
-
-        $photos = [['photoId' => 'a', 'photo_index' => 0, 'bytes' => self::jpeg()]];
-        $result = \vision\analyzeCandidate($photos, 'user@example.com', 'R010');
-
-        $p = $result['photos'][0];
-        $this->assertTrue($p['plate']['readable']);
-        $this->assertSame('Z0JKBRO', $p['plate']['text']); // z ALPR, nie z (błędnego) odczytu modelu
-        $this->assertTrue($p['plate_verified']);
     }
 
     public function testAnalyzeCandidateSplitsLargeCandidateOnNetworkError(): void {

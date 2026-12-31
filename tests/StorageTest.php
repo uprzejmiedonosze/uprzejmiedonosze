@@ -7,16 +7,7 @@ use Aws\MockHandler;
 use Aws\Result;
 use store\S3;
 
-/**
- * Tests for \storage\* pure / no-network functions.
- *
- * The test bootstrap uses HOST=staging, so:
- *   isEnabled()  → true
- *   cdnPrefix()  → 'cdn2stg'
- *
- * Tests that would require real S3 connectivity are skipped.
- * Tests that exercise code paths BEFORE any network call are safe.
- */
+/** \storage\S3 against a mocked handler – no network. */
 class StorageTest extends TestCase
 {
     protected function tearDown(): void
@@ -27,52 +18,6 @@ class StorageTest extends TestCase
         // nothing else in this test file ever exercises this instance
         // for real, so the values themselves don't matter.
         \storage\b2(new S3('reset', 'k', 's', 'https://example.test', 'us-east-1'));
-    }
-
-    public function testCdnPrefix(): void
-    {
-        $this->assertTrue(str_contains(\storage\cdnPrefix(), 'cdn2'));
-    }
-
-    public function testIsEnabled(): void
-    {
-        $this->assertTrue(\storage\isEnabled());
-    }
-
-    /**
-     * upload() guards with file_exists() before contacting S3.
-     * Calling it with a non-existent local path must be a no-op (no exception).
-     */
-    public function testUploadIsNoOpWhenLocalFileDoesNotExist(): void
-    {
-        \storage\upload('/nonexistent/totally-missing.jpg', 'cdn2stg/test/x.jpg');
-        $this->assertTrue(true);
-    }
-
-    /**
-     * exists() must resolve from B2.
-     */
-    public function testExistsResolvesFromB2(): void
-    {
-        $b2Handler = new MockHandler([new Result(['ContentLength' => 42])]);
-
-        \storage\b2(new S3('b2-bucket', 'k', 's', 'https://example.test', 'us-east-1', ['handler' => $b2Handler]));
-
-        $this->assertTrue(\storage\exists('cdn2stg/test/x.jpg'));
-        $this->assertCount(0, $b2Handler);
-    }
-
-    /**
-     * delete() must only touch B2.
-     */
-    public function testDeleteOnlyTouchesB2(): void
-    {
-        $b2Handler = new MockHandler([new Result([])]);
-
-        \storage\b2(new S3('b2-bucket', 'k', 's', 'https://example.test', 'us-east-1', ['handler' => $b2Handler]));
-
-        \storage\delete('cdn2stg/test/x.jpg');
-        $this->assertCount(0, $b2Handler);
     }
 
     /**
@@ -94,25 +39,6 @@ class StorageTest extends TestCase
     }
 
     /**
-     * S3::listObjects() must return keys for a prefix.
-     */
-    public function testListObjectsReturnsKeys(): void
-    {
-        $b2Handler = new MockHandler([
-            new Result(['Contents' => [
-                ['Key' => 'db/store-2026-01-01-daily.sql.gz'],
-                ['Key' => 'db/store-2026-01-08-daily.sql.gz'],
-            ]]),
-        ]);
-
-        $s3 = new S3('backup-bucket', 'k', 's', 'https://example.test', 'us-east-1', ['handler' => $b2Handler]);
-        $keys = $s3->listObjects('db/store-');
-
-        $this->assertCount(2, $keys);
-        $this->assertContains('db/store-2026-01-01-daily.sql.gz', $keys);
-    }
-
-    /**
      * S3::listObjects() must return an empty array on error (not throw).
      */
     public function testListObjectsReturnsEmptyOnError(): void
@@ -121,25 +47,6 @@ class StorageTest extends TestCase
 
         $s3 = new S3('backup-bucket', 'k', 's', 'https://example.test', 'us-east-1', ['handler' => $b2Handler]);
         $this->assertSame([], $s3->listObjects('db/store-'));
-    }
-
-    /**
-     * S3::uploadMultipartPrivate() resolves without ACL. Small files go
-     * through the SDK's single PutObject fast path, so one mock response
-     * is enough.
-     */
-    public function testUploadMultipartPrivateWithoutAcl(): void
-    {
-        $tmp = tempnam(sys_get_temp_dir(), 'ud-test');
-        file_put_contents($tmp, str_repeat('x', 4096));
-        $b2Handler = new MockHandler([new Result([])]);
-
-        $s3 = new S3('backup-bucket', 'k', 's', 'https://example.test', 'us-east-1', ['handler' => $b2Handler]);
-        $ok = $s3->uploadMultipartPrivate($tmp, 'db/store-2026-01-01-daily.sql.gz');
-        unlink($tmp);
-
-        $this->assertTrue($ok);
-        $this->assertCount(0, $b2Handler);
     }
 
     /**

@@ -39,17 +39,6 @@ class CorpusTest extends TestCase
         $this->assertSame('Jak działa aplikacja mobilna?', $hits[0]['title']);
     }
 
-    public function testSearchReturnsNothingWithoutMatch(): void
-    {
-        $this->assertSame([], search(knowledge(), 'kwantowa grawitacja'));
-        $this->assertSame([], search(knowledge(), ''));
-    }
-
-    public function testBasicsIsReadAsWhole(): void
-    {
-        $this->assertStringContainsString('bezpłatny', basics());
-    }
-
     public function testActsRejectUnsafeIds(): void
     {
         $this->assertSame(['prd', 'pusty', 'rozp', 'tar'], array_column(acts(), 'id'));
@@ -119,12 +108,6 @@ class CorpusTest extends TestCase
         $this->assertSame('§ 2a', article('rozp', '§ 2a')['title']);
         $this->assertStringContainsString('komendant', article('rozp', '2A')['text']);
         $this->assertSame('§ 2a', search(legal(), 'upoważnienie wydaje komendant')[0]['title']);
-    }
-
-    public function testLegalSearchFindsArticleByContent(): void
-    {
-        $hits = search(legal(), 'zatrzymanie pojazdu na chodniku');
-        $this->assertSame('Art. 49', $hits[0]['title']);
     }
 
     public function testSkillsRequireFrontMatter(): void

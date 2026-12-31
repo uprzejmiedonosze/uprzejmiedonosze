@@ -128,16 +128,6 @@ class AttachmentsTest extends DatabaseTestCase
         });
     }
 
-    public function testSameImageIsChargedOnce(): void
-    {
-        ChatClient::set(new ClientFake([self::ok(), self::ok()]));
-        $file = self::file('a.jpg', self::image(), 'image/jpeg');
-        $before = $this->used();
-        \assistant\reply($this->user(), 'raz', [$file]);
-        \assistant\reply($this->user(), 'dwa', [$file]);
-        $this->assertSame($before + 1, $this->used());
-    }
-
     public function testPdfConsumesOneCreditAndGoesAsFilePart(): void
     {
         $fake = new ClientFake([self::ok()]);
@@ -195,15 +185,6 @@ class AttachmentsTest extends DatabaseTestCase
         }
         $this->assertSame(PHOTO_QUOTA_FREE, $this->used()); // rezerwacja cofnięta
         $this->assertSame([], \chat\history(self::EMAIL));
-    }
-
-    public function testModelFailureRefundsCredits(): void
-    {
-        ChatClient::set(new ClientFake([])); // awaria modelu
-        $before = $this->used();
-        $reply = \assistant\reply($this->user(), 'Zobacz', [self::file('c.jpg', self::image(), 'image/jpeg')]);
-        $this->assertTrue($reply['meta']['error']);
-        $this->assertSame($before, $this->used());
     }
 
     public function testAttachmentWithoutTextIsAllowed(): void

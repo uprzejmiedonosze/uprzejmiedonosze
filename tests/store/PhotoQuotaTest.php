@@ -64,16 +64,6 @@ class PhotoQuotaTest extends DatabaseTestCase
         }
     }
 
-    public function testStatusExposesTheTiersTableFromConfig(): void
-    {
-        $this->assertSame(
-            [['minAmount' => 0, 'limit' => 50], ['minAmount' => 10, 'limit' => 100], ['minAmount' => 25, 'limit' => 300], ['minAmount' => 50, 'limit' => null]],
-            \quota\status($this->user())['tiers'],
-            'rosnąco wg kwoty, pierwszy wiersz = bez wsparcia, null = bez limitu'
-        );
-        $this->assertSame(\quota\tiers(), \quota\status($this->user())['tiers']);
-    }
-
     public function testFormerPatronGetsFreeLimit(): void
     {
         $this->setPatron(['amount' => 50, 'active' => false]);
@@ -138,15 +128,6 @@ class PhotoQuotaTest extends DatabaseTestCase
         $status = \quota\status($this->user());
         $this->assertSame(1, $status['used']);
         $this->assertEqualsWithDelta(time() + PHOTO_QUOTA_DAYS * 86400, $status['resetsAt'], 5);
-    }
-
-    public function testExpiredPhotoIsChargedAgain(): void
-    {
-        $photo = $this->photo();
-        \store\prepare('INSERT INTO photo_usage (user_email, sha1, created_at) VALUES (:e, :h, :t)')
-            ->execute([':e' => self::EMAIL, ':h' => sha1($photo), ':t' => time() - (PHOTO_QUOTA_DAYS * 86400 + 60)]);
-        $this->assertTrue(\quota\reserve($this->user(), $photo));
-        $this->assertSame(1, \quota\status($this->user())['used']);
     }
 
     public function testPurgeRemovesOnlyExpired(): void

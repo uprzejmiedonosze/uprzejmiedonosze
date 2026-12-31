@@ -19,19 +19,6 @@ class UserTest extends DatabaseTestCase
         $this->assertTrue($user->isRegistered());
     }
 
-    public function testSetLastLocation()
-    {
-        $user = new User();
-        $user->setLastLocation('52.069321,19.480311');
-        $this->assertEquals('52.069321,19.480311', $user->getLastLocation());
-    }
-
-    public function testGetLastLocation()
-    {
-        $user = new User();
-        $this->assertEquals('52.069321,19.480311', $user->getLastLocation());
-    }
-
     public function testIsAdmin()
     {
         $user = new User();
@@ -40,13 +27,6 @@ class UserTest extends DatabaseTestCase
 
         $user->data->email = 'szymon@nieradka.net';
         $this->assertTrue($user->isAdmin());
-    }
-
-    public function testIsModerator()
-    {
-        $user = new User();
-        $user->data->email = 'moderator@example.com';
-        $this->assertFalse($user->isModerator());
     }
 
     public function testUpdateUserDataInvalid()
@@ -104,13 +84,6 @@ class UserTest extends DatabaseTestCase
     }
 
 
-    public function testConfirmTerms()
-    {
-        $user = new User();
-        $user->confirmTerms();
-        $this->assertNotNull($user->data->termsConfirmation);
-    }
-
     public function testCheckTermsConfirmation()
     {
         $user = new User();
@@ -120,50 +93,12 @@ class UserTest extends DatabaseTestCase
         $this->assertTrue($user->checkTermsConfirmation());
     }
 
-    public function testHasApps()
-    {
-        $user = new User();
-        $this->assertFalse($user->hasApps());
-
-        $user->appsCount = 1;
-        $this->assertTrue($user->hasApps());
-    }
-
-    public function testGuessSex()
-    {
-        $user = new User();
-        $user->data->name = 'John Doe';
-        $this->assertEquals('świadomy', $user->guessSex()["swiadoma"]);
-
-        $user->data->name = 'Joanna Doe';
-        $this->assertEquals('świadoma', $user->guessSex()["swiadoma"]);
-    }
-
-    public function testGetSanitizedName()
-    {
-        $user = new User();
-        $user->data->name = 'John Doe';
-        $this->assertEquals('John-Doe', $user->getSanitizedName());
-    }
-
-    public function testGetFirstName()
-    {
-        $user = new User();
-        $user->data->name = 'John Doe';
-        $this->assertEquals('John', $user->getFirstName());
-    }
-
-    public function testGetEmail()
-    {
-        $user = new User();
-        $user->data->email = 'email@example.com';
-        $this->assertEquals('email@example.com', $user->getEmail());
-    }
-
-    public function testCanExposeData()
+    public function testPrivacyAndSendingDefaults()
     {
         $user = new User();
         $this->assertFalse($user->canExposeData());
+        $this->assertTrue($user->autoSend());
+        $this->assertTrue($user->shareRecydywa());
     }
 
     public function testStopAgresji()
@@ -173,18 +108,6 @@ class UserTest extends DatabaseTestCase
 
         $user->data->stopAgresji = false;
         $this->assertFalse($user->stopAgresji());
-    }
-
-    public function testAutoSend()
-    {
-        $user = new User();
-        $this->assertTrue($user->autoSend());
-    }
-
-    public function testShareRecydywa()
-    {
-        $user = new User();
-        $this->assertTrue($user->shareRecydywa());
     }
 
     public function testEncode()

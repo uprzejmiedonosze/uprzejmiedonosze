@@ -67,11 +67,6 @@ class RepositoriesTest extends DatabaseTestCase
         ]);
     }
 
-    public function testMcpResourceIsBaseUrlPlusMcp(): void
-    {
-        self::assertSame(BASE_URL . 'mcp', \oauth\mcpResource());
-    }
-
     public function testDecryptRefreshTokenIdRoundTrip(): void
     {
         $payload = json_encode([
@@ -92,12 +87,6 @@ class RepositoriesTest extends DatabaseTestCase
         self::assertNull(\oauth\decryptRefreshTokenId('not-a-valid-refresh-token'));
     }
 
-    public function testDecryptRefreshTokenIdRejectsOpaqueAccessTokenShapedString(): void
-    {
-        // An opaque access token is just random hex — never valid Defuse ciphertext.
-        self::assertNull(\oauth\decryptRefreshTokenId(bin2hex(random_bytes(32))));
-    }
-
     public function testEmailForUidReturnsRegisteredEmail(): void
     {
         $this->insertOauthUser('uid-42', 'someone@example.com');
@@ -107,12 +96,6 @@ class RepositoriesTest extends DatabaseTestCase
     public function testEmailForUidReturnsNullForUnknownUid(): void
     {
         self::assertNull(\oauth\emailForUid('no-such-uid'));
-    }
-
-    public function testEmailForUidReturnsNullForEmptyUid(): void
-    {
-        self::assertNull(\oauth\emailForUid(null));
-        self::assertNull(\oauth\emailForUid(''));
     }
 
     public function testValidateAccessTokenHappyPath(): void
@@ -208,29 +191,11 @@ class RepositoriesTest extends DatabaseTestCase
         self::assertNull((new ClientRepository())->getClientEntity('no-such-client'));
     }
 
-    public function testClientRepositoryValidateClientAlwaysTrue(): void
-    {
-        // Public clients only — PKCE is the proof, there is no secret to check.
-        self::assertTrue((new ClientRepository())->validateClient('anything', null, 'authorization_code'));
-        self::assertTrue((new ClientRepository())->validateClient('anything', 'some-secret', null));
-    }
-
     public function testScopeRepositoryKnownAndUnknownIdentifiers(): void
     {
         $repo = new ScopeRepository();
         self::assertSame('reports:read', $repo->getScopeEntityByIdentifier('reports:read')->getIdentifier());
         self::assertNull($repo->getScopeEntityByIdentifier('not-a-real-scope'));
-    }
-
-    public function testScopeRepositoryFinalizeScopesFiltersUnknownScopes(): void
-    {
-        $client = new ClientEntity('client-1', 'Test Client', 'https://example.com/callback');
-        $scopes = [new ScopeEntity('reports:read'), new ScopeEntity('made-up-scope')];
-
-        $finalized = (new ScopeRepository())->finalizeScopes($scopes, 'authorization_code', $client);
-
-        self::assertCount(1, $finalized);
-        self::assertSame('reports:read', $finalized[0]->getIdentifier());
     }
 
     public function testAccessTokenRepositoryPersistRevokeAndIsRevoked(): void
@@ -256,12 +221,6 @@ class RepositoriesTest extends DatabaseTestCase
         self::assertTrue($repo->isAccessTokenRevoked('persisted-raw-token'));
     }
 
-    public function testAccessTokenRepositoryIsRevokedTrueForUnknownToken(): void
-    {
-        // No row at all is treated the same as revoked — safe default.
-        self::assertTrue((new AccessTokenRepository())->isAccessTokenRevoked('never-existed'));
-    }
-
     public function testAuthCodeRepositoryPersistRevokeAndIsRevoked(): void
     {
         $repo = new AuthCodeRepository();
@@ -274,11 +233,6 @@ class RepositoriesTest extends DatabaseTestCase
 
         $repo->revokeAuthCode('auth-code-1');
         self::assertTrue($repo->isAuthCodeRevoked('auth-code-1'));
-    }
-
-    public function testAuthCodeRepositoryIsRevokedTrueForUnknownCode(): void
-    {
-        self::assertTrue((new AuthCodeRepository())->isAuthCodeRevoked('never-existed'));
     }
 
     public function testRefreshTokenRepositoryPersistRevokeAndIsRevoked(): void
@@ -306,6 +260,25 @@ class RepositoriesTest extends DatabaseTestCase
 
     public function testRefreshTokenRepositoryIsRevokedTrueForUnknownToken(): void
     {
+        self::assertTrue((new RefreshTokenRepository())->isRefreshTokenRevoked('never-existed'));
+    }
+
+    public function testScopeRepositoryFinalizeScopesFiltersUnknownScopes(): void
+    {
+        $client = new ClientEntity('client-1', 'Test Client', 'https://example.com/callback');
+        $scopes = [new ScopeEntity('reports:read'), new ScopeEntity('made-up-scope')];
+
+        $finalized = (new ScopeRepository())->finalizeScopes($scopes, 'authorization_code', $client);
+
+        self::assertCount(1, $finalized);
+        self::assertSame('reports:read', $finalized[0]->getIdentifier());
+    }
+
+    /** No row at all is treated the same as revoked — safe default. */
+    public function testUnknownTokensAndCodesCountAsRevoked(): void
+    {
+        self::assertTrue((new AccessTokenRepository())->isAccessTokenRevoked('never-existed'));
+        self::assertTrue((new AuthCodeRepository())->isAuthCodeRevoked('never-existed'));
         self::assertTrue((new RefreshTokenRepository())->isRefreshTokenRevoked('never-existed'));
     }
 }

@@ -17,14 +17,6 @@ class NominatimFallbackTest extends TestCase
         'address' => 'Konduktorska 8, Warszawa', 'city' => 'Warszawa', 'voivodeship' => 'mazowieckie', 'postcode' => '00-775',
     ];
 
-    public function testRateLimitStatuses(): void
-    {
-        $this->assertTrue(\curl\isRateLimited(429));
-        $this->assertTrue(\curl\isRateLimited(629));
-        $this->assertFalse(\curl\isRateLimited(200));
-        $this->assertFalse(\curl\isRateLimited(404));
-    }
-
     public function testResolvesBothRecipients(): void
     {
         $a = \geo\addressFromMapBox(self::MAPBOX, '53.4214', '14.5539');

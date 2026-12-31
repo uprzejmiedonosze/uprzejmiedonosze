@@ -2,7 +2,7 @@
 
 /**
  * Jednorazowa migracja DokuWiki → wiki w UD (docs/plans/2026-10-28-wiki-w-ud.md, sekcja 4).
- * Używane przez src/tools/wiki-import.php i tests/wiki/WikiImportTest.php; aplikacja tego nie ładuje.
+ * Używane przez src/tools/wiki-import.php; aplikacja tego nie ładuje.
  *
  * Mapa PAGES: stare id DokuWiki → [nowa ścieżka, tytuł]. Ścieżka zaczynająca się od '/' = przekierowanie poza wiki
  * (np. '/faq.html' — kanoniczne FAQ jest w www), null = strona nie jest importowana, a jej adres przekierowuje na REDIRECT.

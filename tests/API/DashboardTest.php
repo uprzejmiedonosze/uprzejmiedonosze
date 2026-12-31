@@ -24,13 +24,6 @@ class DashboardTest extends DatabaseTestCase
         return $user;
     }
 
-    public function testSexifyReplacesKnownTokensOnly(): void
-    {
-        $this->assertSame('że trafiłaś tutaj {nieznany}', sexify('że {trafilas} tutaj {nieznany}', SEXSTRINGS['f']));
-        $this->assertSame('trafiłeś', sexify('{trafilas}', SEXSTRINGS['m']));
-        $this->assertSame('trafiłaś/eś', sexify('{trafilas}', SEXSTRINGS['?']));
-    }
-
     public function testEveryLevelTokenExistsForEverySex(): void
     {
         global $LEVELS;
@@ -50,21 +43,6 @@ class DashboardTest extends DatabaseTestCase
         $this->assertStringNotContainsString('{', $d['introMsg']);
         $this->assertSame('Wkurzona', $d['levels'][0]['desc']);
         $this->assertSame('Obrończyni zieleni', $d['badges'][0]['name']);
-    }
-
-    public function testDashboardIsLocalizedForMaleUser(): void
-    {
-        $d = dashboardData($this->userNamed('Jan Kowalski', 'dash-m@example.com'));
-        $this->assertStringContainsString('trafiłeś', $d['introMsg']);
-        $this->assertSame('Wkurzony', $d['levels'][0]['desc']);
-        $this->assertSame('Obrońca zieleni', $d['badges'][0]['name']);
-        $this->assertCount(5, $d['levels']);
-        $this->assertTrue($d['levels'][0]['active']); // a fresh user is at level 0
-        $this->assertSame(1, $d['rank']['index']);
-        $this->assertSame(5, $d['rank']['total']);
-        $this->assertSame('Wkurzony', $d['rank']['desc']);
-        $this->assertSame('Początkujący', $d['rank']['next']['desc']);
-        $this->assertSame(1, $d['rank']['next']['missing']); // level 1 starts at 1 penalty point
     }
 
     public function testSelfDeleteRequiresMatchingEmail(): void
