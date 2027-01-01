@@ -140,6 +140,9 @@ describe('Static pages no session', function() {
 
 describe('Static pages logged in', function() {
     before(() => {
+        // /app oczekuje użytkownika testowego – nie polegamy na tym, co zostawiły wcześniejsze specy
+        // @ts-ignore
+        cy.initDB()
         cy.clearCookie('UDSESSIONID')
     })
 

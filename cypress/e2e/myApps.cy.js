@@ -45,7 +45,8 @@ describe('Application screen validation', () => {
         cy.goToNewAppScreen()
 
         const extensions = Object.entries(this.extensions).filter((e) => !e[1].disabled)
-        const categories = Object.entries(this.categories).filter(c => c[1].title)
+        // ukryte (bez grupy) i wymagające nagrania nie są w formularzu
+        const categories = Object.entries(this.categories).filter(c => c[1].title && c[1].groups && !c[1].requiresVideo)
 
         cy.get('#lokalizacja').should("have.value", this.config.address.address)
         cy.get('#plateId').should('be.empty')

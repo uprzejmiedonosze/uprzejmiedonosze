@@ -68,7 +68,9 @@ lint-js: ## ESLint on src/js and cypress (FILES=... to lint selected files)
 .PHONY: cypress-local
 cypress-local: ## Run Cypress tests against local dev environment
 	@[ -d tools/node_modules ] || (cd tools && npm install)
-	@cd tools && CYPRESS_BASE_URL=http://127.0.0.1 CYPRESS_DOCKER=1 $(CYPRESS) run --e2e
+	@# external hosts are blocked so a slow network does not stall page loads
+	@cd tools && CYPRESS_BASE_URL=http://127.0.0.1 CYPRESS_DOCKER=1 $(CYPRESS) run --e2e \
+		--config '{"blockHosts":["accounts.google.com","fonts.googleapis.com","fonts.gstatic.com","cdn.jsdelivr.net"]}'
 
 .PHONY: cypress-staging
 cypress-staging: ## Run Cypress tests against staging (config defaults), in a visible browser

@@ -19,7 +19,9 @@
 </p>
 {% endif %}
 
-{% if applications|length == 0 and query == '' and statusFilter == 'all' %}
+{# 'active' (domyślny filtr) bez wyników to pusta lista tylko wtedy, gdy nic nie leży w archiwum #}
+{% if applications|length == 0 and query == ''
+    and (statusFilter == 'all' or (statusFilter == 'active' and (general.stats['archived'] ?? 0) == 0)) %}
     <p>Nie masz jeszcze ani jednego zgłoszenia.</p>
     <a href="/app/new" class="button cta last">Stwórz nowe</a>
 {% else %}

@@ -132,7 +132,7 @@ describe('Update account', () => {
     // @ts-ignore
     cy.uploadOKImages()
     Object.entries(this.categories)
-      .filter(c => c[1].title)
+      .filter(c => c[1].title && c[1].groups && !c[1].requiresVideo) // formularz pokazuje tylko te
       .forEach((category) => cy.get(`input#${category[0]}`).should('be.enabled'))
     // @ts-ignore
     cy.setAppCategory(this.categories)
